@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/server/auth";
 import type { Supplier } from "@/lib/types";
 
 export async function createSupplierAction(name: string) {
+  if (!(await requireAdmin())) return { ok: false as const, error: "Not authorized." };
   const admin = createAdminClient();
 
   if (!name?.trim()) {
@@ -27,6 +29,7 @@ export async function createSupplierAction(name: string) {
 }
 
 export async function deleteSupplierAction(id: string) {
+  if (!(await requireAdmin())) return { ok: false as const, error: "Not authorized." };
   const admin = createAdminClient();
 
   const { error } = await admin.from("suppliers").delete().eq("id", id);
@@ -41,6 +44,7 @@ export async function deleteSupplierAction(id: string) {
 }
 
 export async function updateSupplierAction(id: string, name: string, is_active: boolean) {
+  if (!(await requireAdmin())) return { ok: false as const, error: "Not authorized." };
   const admin = createAdminClient();
   if (!name?.trim()) return { ok: false, error: "Supplier name is required." };
 

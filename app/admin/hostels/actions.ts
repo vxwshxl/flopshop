@@ -2,18 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/server/auth";
 import type { Hostel, Role } from "@/lib/types";
 
-async function requireAdmin(): Promise<string | null> {
-  const admin = createAdminClient();
-  const { data: { user } } = await admin.auth.admin.getUserById("");
-  if (!user) return null;
-
-  const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single();
-  return profile?.role === "admin" ? user.id : null;
-}
 
 export async function createHostelAction(name: string) {
+  if (!(await requireAdmin())) return { ok: false as const, error: "Not authorized." };
   const admin = createAdminClient();
   
   if (!name?.trim()) {
@@ -35,6 +29,7 @@ export async function createHostelAction(name: string) {
 }
 
 export async function deleteHostelAction(id: string) {
+  if (!(await requireAdmin())) return { ok: false as const, error: "Not authorized." };
   const admin = createAdminClient();
 
   // Prevent deleting a hostel that is referenced by any profile (hostel_block)
@@ -56,6 +51,7 @@ export async function deleteHostelAction(id: string) {
 }
 
 export async function updateHostelAction(id: string, name: string, is_active: boolean) {
+  if (!(await requireAdmin())) return { ok: false as const, error: "Not authorized." };
   const admin = createAdminClient();
   if (!name?.trim()) return { ok: false, error: "Hostel name is required." };
 

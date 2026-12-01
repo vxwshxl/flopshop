@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/server/auth";
 import type { Customer } from "@/lib/types";
 
 export interface CustomerInput {
@@ -29,6 +30,7 @@ function payload(input: CustomerInput) {
 }
 
 export async function createCustomerAction(input: CustomerInput) {
+  if (!(await requireAdmin())) return { ok: false as const, error: "Not authorized." };
   const err = validate(input);
   if (err) return { ok: false, error: err };
 
@@ -42,6 +44,7 @@ export async function createCustomerAction(input: CustomerInput) {
 }
 
 export async function updateCustomerAction(id: string, input: CustomerInput) {
+  if (!(await requireAdmin())) return { ok: false as const, error: "Not authorized." };
   const err = validate(input);
   if (err) return { ok: false, error: err };
 
@@ -60,6 +63,7 @@ export async function updateCustomerAction(id: string, input: CustomerInput) {
 }
 
 export async function deleteCustomerAction(id: string) {
+  if (!(await requireAdmin())) return { ok: false as const, error: "Not authorized." };
   const admin = createAdminClient();
   const { error } = await admin.from("customers").delete().eq("id", id);
   if (error) return { ok: false, error: error.message };
@@ -77,6 +81,7 @@ export async function deleteCustomerAction(id: string) {
  * so the customer's history groups under a single spelling.
  */
 export async function mergeCustomersAction(primaryId: string, duplicateIds: string[]) {
+  if (!(await requireAdmin())) return { ok: false as const, error: "Not authorized." };
   if (!primaryId) return { ok: false, error: "Pick a customer to keep." };
   const ids = [...new Set(duplicateIds)].filter((id) => id && id !== primaryId);
   if (ids.length === 0) return { ok: false, error: "Select at least one duplicate to merge." };
