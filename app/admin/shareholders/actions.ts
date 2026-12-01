@@ -37,12 +37,14 @@ const ORDER_SELECT =
 export async function settleShareholderAction(
   shareholderId: string,
   note?: string,
-  payAmount?: number
+  payAmount?: number,
+  method?: "cash" | "upi"
 ): Promise<
   { ok: true; amount: number; carry: number; name: string } | { ok: false; error: string }
 > {
   const actor = await requireAdmin();
   if (!actor) return { ok: false, error: "Not authorized." };
+  if (method !== "cash" && method !== "upi") return { ok: false, error: "Choose whether this was paid in cash or by UPI." };
 
   const admin = createAdminClient();
 
@@ -63,8 +65,14 @@ export async function settleShareholderAction(
     .limit(1)
     .maybeSingle();
   const prev = last as { settled_through: string; carry_forward: number | string } | null;
-  const sinceIso = prev?.settled_through ?? null;
-  const prevCarry = Number(prev?.carry_forward ?? 0);
+  // A new season means everything before it was already shared out, so profit
+  // counts from whichever is later: their last payout or the season start.
+  const { data: season } = await admin.from("seasons").select("started_at").order("started_at", { ascending: false }).limit(1).maybeSingle();
+  const seasonStart = (season as { started_at: string } | null)?.started_at ?? null;
+  const lastCut = prev?.settled_through ?? null;
+  const sinceIso = seasonStart && (!lastCut || seasonStart > lastCut) ? seasonStart : lastCut;
+  // Carry-over from before the season was paid out with that season's shares.
+  const prevCarry = seasonStart && lastCut && seasonStart > lastCut ? 0 : Number(prev?.carry_forward ?? 0);
 
   const cutoff = new Date().toISOString();
   // The amount this writes into `shareholder_settlements` is a sum over every
@@ -108,6 +116,7 @@ export async function settleShareholderAction(
     carry_forward: carry,
     settled_through: cutoff,
     status: "pending",
+    method,
     note: note?.trim() || null,
     created_by: actor.id,
   });
@@ -115,6 +124,7 @@ export async function settleShareholderAction(
 
   revalidatePath("/admin/shareholders");
   revalidatePath("/admin/reports");
+  revalidatePath("/admin/cashbook");
   revalidatePath("/profile");
   return { ok: true, amount, carry, name: sh.name };
 }

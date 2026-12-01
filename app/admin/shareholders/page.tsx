@@ -1,8 +1,7 @@
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/paginate";
-import { getCurrentProfile, getSettings } from "@/lib/supabase/queries";
-import { PageHeader, StatCard } from "@/components/admin/StatCard";
+import { getCurrentSeason, getSettings } from "@/lib/supabase/queries";
+import { Page, PageHeader, Stat, StatGrid } from "@/components/admin/kit";
 import { RealtimeRefresh } from "@/components/RealtimeRefresh";
 import { ShareholderSettlements, type HolderView } from "@/components/admin/ShareholderSettlements";
 import { ShareholdersManager, type LinkUser } from "@/components/admin/ShareholdersManager";
@@ -13,11 +12,9 @@ import type { ShareholderSettlement, Shareholder } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 export default async function ShareholdersPage() {
-  const profile = await getCurrentProfile();
-  if (!profile || profile.role !== "admin") redirect("/");
-
   const supabase = await createClient();
-  const settings = await getSettings();
+  const [settings, season] = await Promise.all([getSettings(), getCurrentSeason()]);
+  const seasonStart = season?.started_at ?? null;
   const currency = settings.currency_symbol ?? "₹";
 
   const [ordersRaw, { data: shareholdersRaw }, { data: settlementsRaw }, { data: usersRaw }] =
@@ -59,13 +56,12 @@ export default async function ShareholdersPage() {
   }
 
   const holders: HolderView[] = shareholders.map((sh) => {
-    const since = lastCutoff.get(sh.id) ?? null;
-    const { base, share, carry, amount } = shareholderShare(
-      orders,
-      sh,
-      since,
-      lastCarry.get(sh.id) ?? 0
-    );
+    // Same rule as the settle action: count from the later of their last
+    // payout and the season start; pre-season carry was paid with that season.
+    const last = lastCutoff.get(sh.id) ?? null;
+    const seasonLater = !!seasonStart && (!last || seasonStart > last);
+    const since = seasonLater ? seasonStart : last;
+    const { base, share, carry, amount } = shareholderShare(orders, sh, since, seasonLater ? 0 : lastCarry.get(sh.id) ?? 0);
     const linked = sh.profile_id ? userById.get(sh.profile_id) : undefined;
     return {
       id: sh.id,
@@ -88,6 +84,7 @@ export default async function ShareholdersPage() {
           profit_base: Number(s.profit_base),
           settled_through: s.settled_through,
           status: s.status,
+          method: (s as ShareholderSettlement & { method?: "cash" | "upi" | null }).method ?? null,
           confirmed_at: s.confirmed_at,
           note: s.note,
           created_at: s.created_at,
@@ -98,24 +95,26 @@ export default async function ShareholdersPage() {
   const totalOutstanding = holders
     .filter((h) => h.is_active)
     .reduce((s, h) => s + h.outstandingAmount, 0);
-  const totalDistributed = settlements.reduce((s, x) => s + Number(x.amount), 0);
-  const lifetime = computeProfitPool(orders, null);
+  const inSeason = (iso: string) => !seasonStart || iso >= seasonStart;
+  const totalDistributed = settlements.filter((x) => inSeason(x.created_at)).reduce((s, x) => s + Number(x.amount), 0);
+  const profitPool = computeProfitPool(orders, seasonStart);
 
   return (
-    <div>
+    <Page>
       <RealtimeRefresh table="orders" channel="admin:shareholders:orders" />
       <RealtimeRefresh table="shareholders" channel="admin:shareholders:roster" />
       <RealtimeRefresh table="shareholder_settlements" channel="admin:shareholders:settlements" />
-      <PageHeader title="Shareholders" subtitle="Per-shareholder profit settlements" />
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <StatCard label="Outstanding (all)" value={formatCurrency(totalOutstanding, currency)} hint="Unsettled across shareholders" />
-        <StatCard label="Total distributed" value={formatCurrency(totalDistributed, currency)} />
-        <StatCard label="Lifetime profit" value={formatCurrency(lifetime, currency)} hint="All time" />
-      </div>
-
+      <PageHeader
+        title="Shareholders"
+        description="Each shareholder is paid their cut of the profit at their own time. Record whether it went out in cash or by UPI"
+      />
+      <StatGrid cols={3}>
+        <Stat label="Owed now" value={formatCurrency(totalOutstanding, currency)} hint="Across active shareholders" emphasis />
+        <Stat label={season ? "Paid out this season" : "Paid out in total"} value={formatCurrency(totalDistributed, currency)} />
+        <Stat label={season ? "Profit this season" : "Profit to date"} value={formatCurrency(profitPool, currency)} hint="Item margin plus the shop's delivery share" />
+      </StatGrid>
       <ShareholderSettlements holders={holders} currency={currency} />
       <ShareholdersManager shareholders={shareholders} users={users} />
-    </div>
+    </Page>
   );
 }

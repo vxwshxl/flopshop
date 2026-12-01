@@ -59,7 +59,7 @@ export function ImageAdjuster({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        className="relative aspect-[4/5] w-full cursor-grab touch-none overflow-hidden rounded-xl border border-[#333] bg-[#0a0a0a] active:cursor-grabbing"
+        className="relative aspect-[4/5] w-full cursor-grab touch-none overflow-hidden rounded-card border border-line-2 bg-surface-2 active:cursor-grabbing"
       >
         <Image
           src={src}
@@ -87,7 +87,7 @@ export function ImageAdjuster({
       </div>
 
       <div>
-        <label className="mb-1 flex items-center justify-between text-xs text-gray-400">
+        <label className="mb-1 flex items-center justify-between text-xs text-fg-2">
           <span>Zoom / crop</span>
           <span>{value.scale.toFixed(2)}×</span>
         </label>
@@ -98,7 +98,7 @@ export function ImageAdjuster({
           step={0.01}
           value={value.scale}
           onChange={(e) => onChange({ ...value, scale: Number(e.target.value) })}
-          className="w-full accent-yellow-400"
+          className="w-full accent-[#f5c518]"
         />
       </div>
 
@@ -106,33 +106,33 @@ export function ImageAdjuster({
         <button
           type="button"
           onClick={() => onChange({ ...value, x: 50 })}
-          className="flex items-center justify-center gap-1.5 rounded-lg border border-[#333] px-2 py-2 text-xs text-gray-300 hover:bg-white/5"
+          className="flex items-center justify-center gap-1.5 rounded-lg border border-line-2 px-2 py-2 text-xs text-fg hover:bg-surface-2"
         >
           <AlignCenterVertical className="h-3.5 w-3.5" /> Center H
         </button>
         <button
           type="button"
           onClick={() => onChange({ ...value, y: 50 })}
-          className="flex items-center justify-center gap-1.5 rounded-lg border border-[#333] px-2 py-2 text-xs text-gray-300 hover:bg-white/5"
+          className="flex items-center justify-center gap-1.5 rounded-lg border border-line-2 px-2 py-2 text-xs text-fg hover:bg-surface-2"
         >
           <AlignCenterHorizontal className="h-3.5 w-3.5" /> Center V
         </button>
         <button
           type="button"
           onClick={() => onChange({ ...value, x: 50, y: 50 })}
-          className="flex items-center justify-center gap-1.5 rounded-lg border border-[#333] px-2 py-2 text-xs text-gray-300 hover:bg-white/5"
+          className="flex items-center justify-center gap-1.5 rounded-lg border border-line-2 px-2 py-2 text-xs text-fg hover:bg-surface-2"
         >
           <Crosshair className="h-3.5 w-3.5" /> Center
         </button>
         <button
           type="button"
           onClick={() => onChange({ x: 50, y: 50, scale: 1 })}
-          className="flex items-center justify-center gap-1.5 rounded-lg border border-[#333] px-2 py-2 text-xs text-gray-300 hover:bg-white/5"
+          className="flex items-center justify-center gap-1.5 rounded-lg border border-line-2 px-2 py-2 text-xs text-fg hover:bg-surface-2"
         >
           <RotateCcw className="h-3.5 w-3.5" /> Reset
         </button>
       </div>
-      <p className="text-center text-[11px] text-gray-500">Drag the image to reposition</p>
+      <p className="text-center text-[11px] text-fg-3">Drag the image to reposition</p>
     </div>
   );
 }

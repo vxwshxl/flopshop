@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { createClient } from "@/lib/supabase/client";
 import { sendTestNotificationAction } from "@/app/admin/settings/actions";
-import { AdminCard } from "@/components/admin/StatCard";
+import { Panel, Field as FieldBox, Leader, Receipt, Amount } from "@/components/admin/kit";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
 import type { SettingsMap } from "@/lib/types";
 
@@ -21,8 +21,8 @@ export function SettingsForm({ settings }: { settings: SettingsMap }) {
     setTesting(true);
     const res = await sendTestNotificationAction();
     setTesting(false);
-    if (!res.ok) return toast.error(res.error ?? "Could not send test.");
-    toast.success("Test notification sent — check your device.");
+    if (!res.ok) return toast.error(res.error ?? "Couldn't send the test alert");
+    toast.success("Test alert sent. Check your device");
   }
 
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -44,7 +44,7 @@ export function SettingsForm({ settings }: { settings: SettingsMap }) {
     else next.add(type);
     // Never allow zero enabled types — keep at least the one just toggled off's pair.
     if (next.size === 0) {
-      toast.error("At least one order type must stay enabled.");
+      toast.error("Keep at least one order type on");
       return;
     }
     setForm((f) => ({ ...f, order_types_enabled: ["pickup", "delivery"].filter((t) => next.has(t)).join(",") }));
@@ -89,140 +89,111 @@ export function SettingsForm({ settings }: { settings: SettingsMap }) {
     router.refresh();
   }
 
+  const cur = form.currency_symbol ?? "₹";
+
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <AdminCard title="Company Information">
-        <div className="space-y-4">
-          <Field label="Shop Name" value={form.shop_name ?? ""} onChange={set("shop_name")} />
-          <Field label="Tagline" value={form.shop_tagline ?? ""} onChange={set("shop_tagline")} />
-          <Field label="Email" value={form.shop_email ?? ""} onChange={set("shop_email")} />
-          <Field label="Phone" value={form.shop_phone ?? ""} onChange={set("shop_phone")} />
-          <Field label="Address (pickup location)" value={form.shop_address ?? ""} onChange={set("shop_address")} />
-          <p className="-mt-2 text-xs text-stone-500 dark:text-stone-400">
-            Shown to customers as the pickup point on checkout &amp; the order page.
-          </p>
-        </div>
-      </AdminCard>
-
-      <div className="space-y-4">
-        <AdminCard title="Financial">
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Currency Symbol" value={form.currency_symbol ?? ""} onChange={set("currency_symbol")} />
-            <Field label="Min Order for Delivery" type="number" value={form.min_order_for_delivery ?? "0"} onChange={set("min_order_for_delivery")} />
-            <Field label="Delivery Fee (₹)" type="number" value={form.delivery_fee ?? "0"} onChange={set("delivery_fee")} />
-            <Field label="Delivery Person Share (₹)" type="number" value={form.delivery_person_share ?? "0"} onChange={set("delivery_person_share")} />
-          </div>
-          <div className="mt-4 rounded-lg bg-stone-100 p-3 text-sm text-stone-600 dark:bg-stone-950 dark:text-stone-400">
-            Split: {form.currency_symbol}{deliveryFee} total = {form.currency_symbol}{deliveryShare} delivery person +{" "}
-            <span className="text-stone-950 dark:text-white">{form.currency_symbol}{adminShare} admin</span> (auto-calculated)
-          </div>
-        </AdminCard>
-
-        <AdminCard title="Free Delivery Promo">
-          <div className="grid grid-cols-2 gap-4">
-            <Field
-              label={`Free over (${form.currency_symbol ?? "₹"})`}
-              type="number"
-              value={form.free_delivery_min ?? "0"}
-              onChange={set("free_delivery_min")}
+    <div className="flex flex-col gap-5">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Panel title="Shop" description="Shown to customers on the store, checkout and invoices">
+          <div className="flex flex-col gap-4">
+            <Text label="Name" value={form.shop_name ?? ""} onChange={set("shop_name")} />
+            <Text label="Tagline" value={form.shop_tagline ?? ""} onChange={set("shop_tagline")} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Text label="Email" type="email" value={form.shop_email ?? ""} onChange={set("shop_email")} />
+              <Text label="Phone" type="tel" value={form.shop_phone ?? ""} onChange={set("shop_phone")} />
+            </div>
+            <Text
+              label="Pickup address"
+              value={form.shop_address ?? ""}
+              onChange={set("shop_address")}
+              hint="Shown as the pickup point at checkout and on the order page"
             />
-            <div>
-              <Label>Runs until (last day)</Label>
-              <DatePicker
-                value={form.free_delivery_until ?? ""}
-                onChange={(v) => setForm((f) => ({ ...f, free_delivery_until: v }))}
-              />
-            </div>
           </div>
-          <div className="mt-4 rounded-lg bg-stone-100 p-3 text-sm text-stone-600 dark:bg-stone-950 dark:text-stone-400">
-            {promoMin > 0 ? (
-              <>
-                Delivery orders of{" "}
-                <span className="text-stone-950 dark:text-white">
-                  {form.currency_symbol}{promoMin}
-                </span>{" "}
-                or more ship free{promoUntil ? <> until {promoUntil}</> : <> (no end date)</>}. The
-                delivery person is still paid {form.currency_symbol}{deliveryShare} — it comes out of
-                the shop&apos;s profit on that order.
-              </>
-            ) : (
-              <>Promo off — set an amount above 0 to run it.</>
+        </Panel>
+
+        <div className="flex flex-col gap-4">
+          <Panel title="Delivery pricing">
+            <div className="grid grid-cols-2 gap-4">
+              <Text label={`Delivery fee (${cur})`} type="number" value={form.delivery_fee ?? "0"} onChange={set("delivery_fee")} />
+              <Text label={`Partner's share (${cur})`} type="number" value={form.delivery_person_share ?? "0"} onChange={set("delivery_person_share")} />
+              <Text label={`Minimum order (${cur})`} type="number" value={form.min_order_for_delivery ?? "0"} onChange={set("min_order_for_delivery")} />
+              <Text label="Currency symbol" value={form.currency_symbol ?? ""} onChange={set("currency_symbol")} />
+            </div>
+            <Receipt className="mt-4">
+              <Leader label="Customer pays" value={<Amount value={deliveryFee} currency={cur} />} />
+              <Leader label="Delivery partner gets" value={<Amount value={deliveryShare} currency={cur} />} />
+              <Leader strong label="Shop keeps" value={<Amount value={adminShare} currency={cur} />} />
+            </Receipt>
+          </Panel>
+
+          <Panel title="Free delivery" description={promoMin > 0 ? (promoUntil ? `Running until ${promoUntil}` : "Running, no end date") : "Off"}>
+            <div className="grid grid-cols-2 gap-4">
+              <Text label={`Free over (${cur})`} type="number" value={form.free_delivery_min ?? "0"} onChange={set("free_delivery_min")} hint="0 turns it off" />
+              <FieldBox label="Last day" hint="Clear for no end date">
+                <DatePicker value={form.free_delivery_until ?? ""} onChange={(v) => setForm((f) => ({ ...f, free_delivery_until: v }))} />
+              </FieldBox>
+            </div>
+            {promoMin > 0 && (
+              <p className="mt-3 text-xs text-fg-3">
+                The partner is still paid {cur}
+                {deliveryShare} on free deliveries; it comes out of the shop&apos;s profit on that order
+              </p>
             )}
-          </div>
-          <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
-            Clear the date to run it indefinitely. Orders already placed keep the fee they were
-            charged.
-          </p>
-        </AdminCard>
+          </Panel>
+        </div>
+      </div>
 
-        <AdminCard title="Storefront">
-          <div className="space-y-4">
-            <div>
-              <Label>Order types customers can choose</Label>
-              <div className="mt-1 flex gap-2">
-                {(["pickup", "delivery"] as const).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => toggleType(t)}
-                    className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium capitalize transition ${
-                      enabledTypes.has(t)
-                        ? "border-yellow-400 bg-yellow-400/15 text-stone-950 dark:text-white"
-                        : "border-black/15 text-stone-500 dark:border-white/15 dark:text-stone-400"
-                    }`}
-                  >
-                    {enabledTypes.has(t) ? "✓ " : ""}
-                    {t}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
-                Only the enabled types appear in the customer&apos;s cart.
-              </p>
+      <Panel title="Storefront">
+        <div className="grid gap-5 md:grid-cols-3">
+          <FieldBox label="Order types customers can pick" hint="Only these show in the cart">
+            <div className="flex gap-2">
+              {(["pickup", "delivery"] as const).map((t) => (
+                <label
+                  key={t}
+                  className="flex h-9 flex-1 cursor-pointer items-center gap-2 rounded-control border border-line-2 px-3 text-sm capitalize text-fg transition-colors hover:bg-surface-2"
+                >
+                  <input type="checkbox" checked={enabledTypes.has(t)} onChange={() => toggleType(t)} className="size-4 accent-[#f5c518]" />
+                  {t}
+                </label>
+              ))}
             </div>
-            <div>
-              <Label>Timezone</Label>
-              <Input value="Asia/Kolkata (IST)" disabled readOnly />
-              <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
-                All dates &amp; times across the app use India Standard Time.
-              </p>
-            </div>
-            <div>
-              <Label>Order alerts</Label>
-              <Button type="button" variant="outline" onClick={sendTest} loading={testing} className="w-full">
-                Send test notification
-              </Button>
-              <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
-                Enable alerts with the bell icon in the top bar first. The push contact email comes from the Email
-                field above.
-              </p>
-            </div>
-          </div>
-        </AdminCard>
+          </FieldBox>
+          <FieldBox label="Timezone" hint="All dates and times use India Standard Time">
+            <Input value="Asia/Kolkata (IST)" disabled readOnly />
+          </FieldBox>
+          <FieldBox label="Order alerts" hint="Turn alerts on with the bell in the top bar first">
+            <Button type="button" variant="outline" onClick={sendTest} loading={testing}>
+              Send a test alert
+            </Button>
+          </FieldBox>
+        </div>
+      </Panel>
 
-        <Button onClick={save} loading={saving} variant="dark" className="w-full">
-          Save all settings
+      <div className="sticky bottom-3 z-10 flex justify-end">
+        <Button onClick={save} loading={saving} size="lg" className="shadow-[0_12px_32px_-12px_rgba(0,0,0,0.8)]">
+          Save settings
         </Button>
       </div>
     </div>
   );
 }
 
-function Field({
+function Text({
   label,
   value,
   onChange,
   type = "text",
+  hint,
 }: {
   label: string;
   value: string;
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   type?: string;
+  hint?: string;
 }) {
   return (
-    <div>
-      <Label>{label}</Label>
-      <Input type={type} value={value} onChange={onChange} />
-    </div>
+    <FieldBox label={label} hint={hint}>
+      <Input type={type} value={value} onChange={onChange} inputMode={type === "number" ? "decimal" : undefined} />
+    </FieldBox>
   );
 }

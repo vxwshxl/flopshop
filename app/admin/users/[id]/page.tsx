@@ -1,10 +1,9 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getSettings } from "@/lib/supabase/queries";
-import { PageHeader, AdminCard, StatCard } from "@/components/admin/StatCard";
-import { UserOrdersTable } from "@/components/admin/UserOrdersTable";
+import { Page, PageHeader, Panel, Stat, StatGrid, DefinitionList } from "@/components/admin/kit";
+import { Badge } from "@/components/ui/badge";
+import { UserOrdersTable, orderBalance } from "@/components/admin/UserOrdersTable";
 import { WalletPanel } from "@/components/admin/WalletPanel";
 import { RealtimeRefresh } from "@/components/RealtimeRefresh";
 import { getWalletWithTransactions } from "@/lib/server/wallet";
@@ -17,7 +16,7 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
   const { id } = await params;
   const supabase = await createClient();
   const settings = await getSettings();
-  const currency = settings.currency_symbol;
+  const currency = settings.currency_symbol ?? "₹";
 
   const [{ data: profile }, { data: orderData }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", id).single(),
@@ -33,73 +32,47 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
   const completed = orders.filter((o) => o.status !== "cancelled");
   const totalSpent = completed.reduce((s, o) => s + o.total_amount, 0);
 
+  const outstanding = completed.reduce((s, o) => s + orderBalance(o), 0);
+  const balance = wallet ? Number(wallet.balance) : 0;
+
   return (
-    <div>
+    <Page>
       <RealtimeRefresh table="orders" channel={`admin:user-orders:${id}`} />
-      <Link href="/admin/users" className="mb-3 inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white">
-        <ArrowLeft className="h-4 w-4" /> Back to users
-      </Link>
       <PageHeader
-        title={user.full_name ?? "User"}
-        subtitle={`Joined ${formatDate(user.created_at)}`}
-        action={
-          <span
-            className={`rounded-full px-3 py-1 text-xs ${
-              user.is_active
-                ? "border border-yellow-400 bg-yellow-400 text-black"
-                : "border border-black/15 text-black/50 dark:border-white/15 dark:text-white/50"
-            }`}
-          >
-            {user.is_active ? "Active" : "Inactive"}
-          </span>
+        back={{ href: "/admin/users", label: "Users" }}
+        title={user.full_name ?? user.email ?? "User"}
+        description={`${user.email ?? ""} · joined ${formatDate(user.created_at)}`}
+        actions={
+          <>
+            <Badge tone={user.role === "admin" ? "accent" : user.role === "banned" ? "danger" : "neutral"}>{user.role[0].toUpperCase() + user.role.slice(1)}</Badge>
+            {!user.is_active && <Badge tone="neutral">Deactivated</Badge>}
+          </>
         }
       />
-
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard label="Orders" value={orders.length} />
-        <StatCard label="Total spent" value={formatCurrency(totalSpent, currency)} hint="Excludes cancelled" />
-        <StatCard label="Wallet credit" value={formatCurrency(wallet ? Number(wallet.balance) : 0, currency)} />
-        <StatCard label="Role" value={user.role} />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <AdminCard title="Details" className="lg:col-span-1">
-          <div className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-1">
-            <Field label="Email" value={user.email ?? "—"} plain />
-            <Field label="Phone" value={user.phone ?? "—"} />
-            <Field label="Room" value={user.room_number ?? "—"} />
-            <Field label="Hostel block" value={user.hostel_block ?? "—"} />
-            <Field
-              label="Last active"
-              value={user.last_active_at ? formatDateTime(user.last_active_at) : "—"}
+      <StatGrid cols={4}>
+        <Stat label="Unpaid" value={formatCurrency(outstanding, currency)} tone={outstanding > 0 ? "warn" : undefined} />
+        <Stat label={balance < 0 ? "Wallet debt" : "Wallet credit"} value={formatCurrency(Math.abs(balance), currency)} tone={balance < 0 ? "warn" : undefined} />
+        <Stat label="Spent" value={formatCurrency(totalSpent, currency)} hint="Excludes cancelled" />
+        <Stat label="Orders" value={orders.length} />
+      </StatGrid>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <UserOrdersTable orders={orders} currency={currency} backTo={`/admin/users/${id}`} />
+        <div className="flex flex-col gap-4">
+          <Panel title="Details">
+            <DefinitionList
+              className="sm:grid-cols-1"
+              items={[
+                { label: "Phone", value: user.phone ?? "—" },
+                { label: "Room", value: [user.hostel_block, user.room_number && `Rm ${user.room_number}`].filter(Boolean).join(", ") || "—" },
+                { label: "Last active", value: user.last_active_at ? formatDateTime(user.last_active_at) : "—" },
+              ]}
             />
-          </div>
-        </AdminCard>
-
-        <AdminCard title="Orders" className="lg:col-span-2">
-          <UserOrdersTable orders={orders} currency={currency} backTo={`/admin/users/${id}`} />
-        </AdminCard>
+          </Panel>
+          <Panel title="Wallet">
+            <WalletPanel owner={{ profileId: id }} initialBalance={balance} transactions={transactions} currency={currency} />
+          </Panel>
+        </div>
       </div>
-
-      <div className="mt-4">
-        <AdminCard title="Store Credit / Wallet">
-          <WalletPanel
-            owner={{ profileId: id }}
-            initialBalance={wallet ? Number(wallet.balance) : 0}
-            transactions={transactions}
-            currency={currency}
-          />
-        </AdminCard>
-      </div>
-    </div>
-  );
-}
-
-function Field({ label, value, plain = false }: { label: string; value: string; plain?: boolean }) {
-  return (
-    <div>
-      <p className="text-xs text-black/50 dark:text-white/50">{label}</p>
-      <p className={`mt-0.5 font-medium text-black dark:text-white ${plain ? "break-all" : "capitalize"}`}>{value}</p>
-    </div>
+    </Page>
   );
 }

@@ -198,17 +198,17 @@ export function OrderManagePanel({
   }
 
   return (
-    <AdminCard title="Manage Order">
-      <div className="space-y-5">
+    <AdminCard title="Manage">
+      <div className="flex flex-col gap-5 divide-y divide-line [&>div:not(:first-child)]:pt-5">
         <div>
-          <p className="mb-2 text-xs font-medium uppercase text-black/50 dark:text-white/50">Quick actions</p>
+          <p className="mb-2 text-[13px] font-medium text-fg-2">Quick actions</p>
           <div className="flex flex-wrap gap-2">
-            {next.length === 0 && <span className="text-sm text-black/50 dark:text-white/50">No further actions.</span>}
+            {next.length === 0 && <span className="text-[13px] text-fg-3">Nothing left to do</span>}
             {next.map((s) => (
               <Button
                 key={s}
                 size="sm"
-                variant={s === "cancelled" ? "danger" : "dark"}
+                variant={s === "cancelled" ? "danger" : "secondary"}
                 disabled={pending}
                 onClick={() => requestStatusChange(s)}
               >
@@ -217,14 +217,14 @@ export function OrderManagePanel({
             ))}
           </div>
           {isDelivery && (
-            <p className="mt-2 text-xs text-black/50 dark:text-white/50">
-              Dispatch &amp; delivery completion are done by the assigned delivery partner.
+            <p className="mt-2 text-xs text-fg-2">
+              The assigned delivery partner dispatches and completes it
             </p>
           )}
         </div>
 
         <div>
-          <p className="mb-2 text-xs font-medium uppercase text-black/50 dark:text-white/50">Order type</p>
+          <p className="mb-2 text-[13px] font-medium text-fg-2">Order type</p>
           <Select
             value={order.order_type}
             disabled={pending}
@@ -236,7 +236,7 @@ export function OrderManagePanel({
         </div>
 
         <div>
-          <p className="mb-2 text-xs font-medium uppercase text-black/50 dark:text-white/50">Set status</p>
+          <p className="mb-2 text-[13px] font-medium text-fg-2">Set status</p>
           <Select
             value={order.status}
             disabled={pending || finalized}
@@ -249,17 +249,17 @@ export function OrderManagePanel({
             ))}
           </Select>
           {finalized && (
-            <p className="mt-2 text-xs text-black/50 dark:text-white/50">
+            <p className="mt-2 text-xs text-fg-2">
               {order.status === "delivered"
-                ? "Order is complete (OTP verified) — status is locked."
-                : "Order is cancelled — status is locked."}
+                ? "Completed with the customer's code, so the status is locked"
+                : "Cancelled, so the status is locked"}
             </p>
           )}
         </div>
 
         {order.order_type === "delivery" && (
           <div>
-            <p className="mb-2 text-xs font-medium uppercase text-black/50 dark:text-white/50">Delivery person</p>
+            <p className="mb-2 text-[13px] font-medium text-fg-2">Delivery person</p>
             <Select
               value={order.delivery_person_id ?? ""}
               disabled={pending}
@@ -278,7 +278,7 @@ export function OrderManagePanel({
         )}
 
         <div>
-          <p className="mb-2 text-xs font-medium uppercase text-black/50 dark:text-white/50">Payment method</p>
+          <p className="mb-2 text-[13px] font-medium text-fg-2">Payment method</p>
 
           {/* Three method buttons — each pre-fills its field with the full total. */}
           <div className="grid grid-cols-3 gap-2">
@@ -298,10 +298,10 @@ export function OrderManagePanel({
                   disabled={disabled || pending}
                   title={disabled ? "This order has no customer wallet to charge" : undefined}
                   onClick={() => pickMethod(m)}
-                  className={`rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
+                  className={`h-9 rounded-control border text-sm transition-colors ${
                     isActive
-                      ? "border-indigo-500 bg-indigo-500 text-white dark:border-indigo-400 dark:bg-indigo-500"
-                      : "border-black/15 bg-white text-stone-700 hover:bg-stone-50 dark:border-white/15 dark:bg-black dark:text-stone-200 dark:hover:bg-white/5"
+                      ? "border-accent/50 bg-accent/10 text-fg"
+                      : "border-line-2 text-fg-2 hover:bg-surface-2 hover:text-fg"
                   } disabled:cursor-not-allowed disabled:opacity-40`}
                 >
                   {label}
@@ -310,7 +310,7 @@ export function OrderManagePanel({
             })}
           </div>
           {hasWalletOwner && (
-            <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
+            <p className="mt-1.5 text-xs text-fg-2">
               {walletBalance < 0
                 ? `Wallet: owes ${formatCurrency(Math.abs(walletBalance))}`
                 : `Wallet: ${formatCurrency(walletBalance)} available`}
@@ -320,7 +320,7 @@ export function OrderManagePanel({
           {/* Three amount fields — always visible. */}
           <div className="mt-3 space-y-3">
             <div>
-              <p className="mb-1 text-xs text-black/50 dark:text-white/50">Cash received</p>
+              <p className="mb-1 text-xs text-fg-2">Cash received</p>
               <Input
                 type="number"
                 inputMode="decimal"
@@ -332,7 +332,7 @@ export function OrderManagePanel({
               />
             </div>
             <div>
-              <p className="mb-1 text-xs text-black/50 dark:text-white/50">UPI received</p>
+              <p className="mb-1 text-xs text-fg-2">UPI received</p>
               <Input
                 type="number"
                 inputMode="decimal"
@@ -344,7 +344,7 @@ export function OrderManagePanel({
               />
             </div>
             <div>
-              <p className={`mb-1 text-xs text-black/50 dark:text-white/50 ${!hasWalletOwner ? "opacity-50" : ""}`}>
+              <p className={`mb-1 text-xs text-fg-2 ${!hasWalletOwner ? "opacity-50" : ""}`}>
                 Credit received
                 {hasWalletOwner && walletBalance > 0 && (
                   <span className="ml-1">— max {formatCurrency(Math.min(walletBalance, total))}</span>
@@ -362,7 +362,7 @@ export function OrderManagePanel({
                 className="disabled:opacity-40"
               />
               {!hasWalletOwner && (
-                <p className="mt-1 text-xs text-black/40 dark:text-white/40">
+                <p className="mt-1 text-xs text-fg-3">
                   This order has no customer to charge credit to.
                 </p>
               )}
@@ -371,7 +371,7 @@ export function OrderManagePanel({
 
           {/* Live breakdown — amber when short, lime when the excess parks in the wallet. */}
           {(hasCash || hasUpi || hasCredit) && (
-            <div className="mt-3 rounded-lg border border-black/10 bg-stone-50 px-3 py-2 text-xs text-stone-600 dark:border-white/10 dark:bg-white/5 dark:text-stone-300">
+            <div className="mt-3 rounded-lg border px-3 py-2 text-xs border-line bg-surface-2 text-fg">
               {hasCash && <span>Cash {formatCurrency(cashNum)}</span>}
               {hasCash && (hasUpi || hasCredit) && <span className="mx-1 opacity-40">+</span>}
               {hasUpi && <span>UPI {formatCurrency(upiNum)}</span>}
@@ -381,21 +381,21 @@ export function OrderManagePanel({
               <span
                 className={
                   collectedTotal < total
-                    ? "text-amber-600 dark:text-amber-400"
+                    ? "text-warn"
                     : collectedTotal > total
-                      ? "text-lime-600 dark:text-lime-400"
-                      : "font-semibold"
+                      ? "text-accent"
+                      : "font-medium"
                 }
               >
                 {formatCurrency(collectedTotal)}
               </span>
               {shortfall > 0 && (
-                <span className="ml-1 text-amber-600 dark:text-amber-400">
+                <span className="ml-1 text-warn">
                   ({formatCurrency(shortfall)} {hasWalletOwner ? "from wallet" : "short"})
                 </span>
               )}
               {overpay > 0 && (
-                <span className="ml-1 text-lime-600 dark:text-lime-400">
+                <span className="ml-1 text-accent">
                   · {formatCurrency(overpay)} → wallet
                 </span>
               )}
@@ -408,11 +408,11 @@ export function OrderManagePanel({
         </div>
 
         <div>
-          <p className="mb-2 text-xs font-medium uppercase text-black/50 dark:text-white/50">Payment status</p>
+          <p className="mb-2 text-[13px] font-medium text-fg-2">Payment status</p>
           <div className="flex gap-2">
             <Button
               size="sm"
-              variant={order.payment_status === "paid" ? "dark" : "outline"}
+              variant={order.payment_status === "paid" ? "secondary" : "outline"}
               disabled={pending}
               onClick={() => run(() => setPaymentStatusAction(order.id, "paid"), "Marked paid")}
             >
@@ -420,7 +420,7 @@ export function OrderManagePanel({
             </Button>
             <Button
               size="sm"
-              variant={order.payment_status === "pending" ? "dark" : "outline"}
+              variant={order.payment_status === "pending" ? "secondary" : "outline"}
               disabled={pending}
               onClick={() => run(() => setPaymentStatusAction(order.id, "pending"), "Marked pending")}
             >
@@ -431,7 +431,7 @@ export function OrderManagePanel({
           {/* Partial payment — record how much has actually been collected. */}
           <div className="mt-3 flex items-end gap-2">
             <div className="flex-1">
-              <p className="mb-1 text-xs text-black/50 dark:text-white/50">Amount paid (of {formatCurrency(order.total_amount)})</p>
+              <p className="mb-1 text-xs text-fg-2">Amount paid (of {formatCurrency(order.total_amount)})</p>
               <Input
                 type="number"
                 inputMode="numeric"
@@ -444,12 +444,12 @@ export function OrderManagePanel({
               Save
             </Button>
           </div>
-          <p className="mt-1.5 text-xs text-black/50 dark:text-white/50">
+          <p className="mt-1.5 text-xs text-fg-2">
             Saving settles the order. Anything over {formatCurrency(total)} is kept as the customer&apos;s store
             credit; anything short is recorded as credit they owe the shop.
           </p>
           {order.payment_status === "partial" && (
-            <p className="mt-1.5 text-xs font-medium text-amber-500">
+            <p className="mt-1.5 text-xs font-medium text-warn">
               Partial: {formatCurrency(order.amount_paid)} paid ·{" "}
               {formatCurrency(Math.max(Number(order.total_amount) - Number(order.amount_paid), 0))} pending
             </p>
@@ -458,10 +458,10 @@ export function OrderManagePanel({
       </div>
 
       <Modal open={showOtpModal} onClose={() => setShowOtpModal(false)} title="Enter order OTP">
-        <p className="mb-4 text-sm text-gray-300">
+        <p className="mb-4 text-sm text-fg">
           Ask the customer for their 4-digit order OTP and enter it here to complete the order.
         </p>
-        <label className="mb-2 block text-sm font-medium text-white">Order OTP</label>
+        <label className="mb-2 block text-sm font-medium text-fg">Order OTP</label>
         <Input
           value={otp}
           onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 4))}
@@ -484,10 +484,10 @@ export function OrderManagePanel({
 
 
       <Modal open={showCancelModal} onClose={() => setShowCancelModal(false)} title="Cancellation reason">
-        <p className="mb-4 text-sm text-gray-300">
+        <p className="mb-4 text-sm text-fg">
           Tell the customer why this order cannot be fulfilled. This reason is saved with the cancelled order.
         </p>
-        <label className="mb-2 block text-sm font-medium text-white">Reason</label>
+        <label className="mb-2 block text-sm font-medium text-fg">Reason</label>
         <Input
           value={cancelReason}
           onChange={(event) => setCancelReason(event.target.value)}

@@ -327,6 +327,23 @@ export interface Purchase {
   notes: string | null;
   created_by: string | null;
   created_at: string;
+  /** The restock trip this line belongs to (new purchases always have one). */
+  batch_id?: string | null;
+  /** Method for a line bought outside a batch, once tagged. */
+  payment_method?: "cash" | "upi" | null;
+}
+
+/** One restock trip: several products, one supplier, one payment. */
+export interface PurchaseBatch {
+  id: string;
+  purchase_date: string;
+  supplier: string | null;
+  method: "cash" | "upi" | "split";
+  /** Cash share of a split payment; the rest is UPI. */
+  paid_cash: number;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
 }
 
 export interface Setting {

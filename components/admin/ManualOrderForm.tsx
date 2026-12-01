@@ -3,21 +3,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Plus, Minus, Trash2, Search, ChevronDown, Wallet as WalletIcon } from "lucide-react";
+import { Plus, Minus, X, Search, ChevronDown, Package } from "lucide-react";
 import toast from "react-hot-toast";
 import { createManualOrderAction } from "@/app/admin/orders/actions";
-import { AdminCard } from "@/components/admin/StatCard";
+import { Field, Amount, Leader, Receipt, ReceiptRule } from "@/components/admin/kit";
+import { Segmented } from "@/components/admin/DataTable";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Select, Textarea } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Input, Textarea } from "@/components/ui/input";
 import { Autocomplete } from "@/components/ui/autocomplete";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatCurrency, formatTime } from "@/lib/utils/formatters";
 import { deliverySplit } from "@/lib/utils/orderHelpers";
 import { imagePositionStyle } from "@/lib/utils/image";
+import { cn } from "@/lib/utils/cn";
 import type { Customer, OrderType, PaymentMethod, Product, Profile, SettingsMap } from "@/lib/types";
 
-const inputTheme =
-  "border-black/15 bg-white text-black placeholder:text-black/40 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-white/15 dark:bg-black dark:text-white dark:placeholder:text-white/40";
+const inputTheme = "";
 
 interface Line {
   product: Product;
@@ -56,7 +58,10 @@ export function ManualOrderForm({
   customers,
   users = [],
   balances = {},
+  dues = {},
   settings,
+  layout = "page",
+  onCreated,
 }: {
   products: Product[];
   customers: Customer[];
@@ -64,7 +69,12 @@ export function ManualOrderForm({
   users?: ManualOrderUser[];
   /** Wallet balance per account id (customer OR profile) — drives "Pay by credit". */
   balances?: Record<string, number>;
+  /** Unpaid order balances per account id — shown the moment a customer is picked. */
+  dues?: Record<string, { amount: number; count: number }>;
   settings: SettingsMap;
+  /** "sheet" = single column inside the Orders slide-over. */
+  layout?: "page" | "sheet";
+  onCreated?: (order: { order_number: string }) => void;
 }) {
   const router = useRouter();
   const currency = settings.currency_symbol ?? "₹";
@@ -373,442 +383,407 @@ export function ManualOrderForm({
         (overpay > 0 ? ` · ${formatCurrency(overpay, currency)} added to wallet` : "")
     );
     router.refresh();
+    onCreated?.(res.order);
   }
+
+  const accountDues = matchedAccount ? dues[matchedAccount.id] : undefined;
+  const sheet = layout === "sheet";
+  const sectionTitle = "text-[13px] font-medium text-fg-2";
+  const box = "rounded-panel border border-line bg-surface p-4 sm:p-5";
+
+  const customerSection = (
+    <section className={box}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Customer" className="sm:col-span-2">
+          <Autocomplete
+            required
+            value={customer.name}
+            onChange={(v) => setCustomer((c) => ({ ...c, name: v }))}
+            items={accountMatches}
+            getKey={(a) => `${a.kind}:${a.id}`}
+            getLabel={(a) => a.name}
+            onPick={pickAccount}
+            renderRight={(a) => {
+              const d = dues[a.id];
+              const bal = balances[a.id] ?? 0;
+              const parts = [a.kind === "user" ? "App user" : "Walk-in"];
+              if (d) parts.push(`owes ${formatCurrency(Math.round(d.amount), currency)}`);
+              else if (bal < 0) parts.push(`owes ${formatCurrency(Math.abs(bal), currency)}`);
+              else if (bal > 0) parts.push(`${formatCurrency(bal, currency)} credit`);
+              return parts.join(" · ");
+            }}
+            placeholder="Name, phone or email"
+            inputClassName={inputTheme}
+          />
+        </Field>
+
+        {matchedAccount && (
+          <div className="flex flex-col gap-2 rounded-card border border-line bg-surface-2 px-3 py-2.5 sm:col-span-2">
+            <div className="flex flex-wrap items-center gap-2 text-[13px]">
+              <span className="text-fg">{matchedAccount.name}</span>
+              <Badge tone="neutral">{matchedAccount.kind === "user" ? "App user" : "Walk-in"}</Badge>
+              {matchedAccount.phone && <span className="font-mono text-xs text-fg-3">{matchedAccount.phone}</span>}
+            </div>
+            <Receipt className="gap-1.5">
+              <Leader
+                label={accountDues ? `Unpaid orders · ${accountDues.count}` : "Unpaid orders"}
+                value={<Amount value={accountDues?.amount ?? 0} currency={currency} />}
+                tone={accountDues ? "warn" : "muted"}
+              />
+              <Leader
+                label={creditBalance < 0 ? "Wallet debt" : "Wallet credit"}
+                value={<Amount value={Math.abs(creditBalance)} currency={currency} />}
+                tone={creditBalance < 0 ? "warn" : creditBalance > 0 ? "ok" : "muted"}
+              />
+            </Receipt>
+            {(accountDues || creditBalance < 0) && (
+              <a
+                href={`/admin/orders?pay=unsettled&q=${encodeURIComponent(matchedAccount.name)}`}
+                target={sheet ? undefined : "_self"}
+                className="w-fit text-xs text-fg-3 underline-offset-2 hover:text-fg hover:underline"
+              >
+                See what they owe
+              </a>
+            )}
+          </div>
+        )}
+
+        <Field label="Phone">
+          <Input
+            inputMode="tel"
+            value={customer.phone}
+            onChange={(e) => setCustomer((c) => ({ ...c, phone: e.target.value }))}
+            placeholder="Optional"
+          />
+        </Field>
+        <Field label="Order type">
+          <Segmented
+            value={orderType}
+            onChange={setOrderType}
+            options={[
+              { value: "pickup", label: "Pickup" },
+              {
+                value: "delivery",
+                label: freeDelivery ? "Delivery · free" : `Delivery · +${formatCurrency(deliveryFee, currency)}`,
+              },
+            ]}
+          />
+        </Field>
+        {orderType === "delivery" && (
+          <Field label="Room" className="sm:col-span-2">
+            <Input required value={customer.room} onChange={(e) => setCustomer((c) => ({ ...c, room: e.target.value }))} />
+          </Field>
+        )}
+      </div>
+    </section>
+  );
+
+  const productsSection = (
+    <section className={cn(box, "flex flex-col gap-3")}>
+      <div className="flex items-center justify-between">
+        <h3 className={sectionTitle}>Items</h3>
+        {lines.length > 0 && <span className="font-mono text-xs text-fg-3">{lines.reduce((s, l) => s + l.quantity, 0)} pcs</span>}
+      </div>
+      <div className="relative" ref={pickerRef}>
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-3" />
+        <input
+          ref={queryRef}
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setProductActive(0);
+            setPickerOpen(true);
+          }}
+          onFocus={() => setPickerOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setQuery("");
+              setPickerOpen(false);
+              return;
+            }
+            if (e.key === "ArrowDown" && !pickerOpen) {
+              e.preventDefault();
+              setPickerOpen(true);
+              setProductActive(0);
+              return;
+            }
+            if (!showResults) return;
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setProductActive((i) => Math.min(i + 1, results.length - 1));
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setProductActive((i) => Math.max(i - 1, 0));
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              const p = results[productActive];
+              if (p && p.current_stock > 0) add(p);
+            }
+          }}
+          placeholder="Add a product"
+          className="h-10 w-full rounded-control border border-line-2 bg-surface-2 pl-9 pr-10 text-sm text-fg placeholder:text-fg-3 transition-[border-color,box-shadow] hover:border-white/20 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/20"
+        />
+        <button
+          type="button"
+          aria-label={pickerOpen ? "Hide product list" : "Show all in-stock products"}
+          aria-expanded={pickerOpen}
+          onClick={() => {
+            setProductActive(0);
+            setPickerOpen((o) => !o);
+            queryRef.current?.focus();
+          }}
+          className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg"
+        >
+          <ChevronDown className={cn("size-4 transition-transform", pickerOpen && "rotate-180")} />
+        </button>
+        {showResults && (
+          <div className="absolute z-30 mt-1 max-h-80 w-full overflow-y-auto rounded-card border border-line-2 bg-surface-2 p-1 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)]">
+            {results.map((p, i) => (
+              <button
+                type="button"
+                key={p.id}
+                onClick={() => add(p)}
+                onMouseEnter={() => setProductActive(i)}
+                disabled={p.current_stock <= 0}
+                className={cn(
+                  "flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm text-fg transition-colors disabled:opacity-40",
+                  i === productActive && "bg-surface-3"
+                )}
+              >
+                <span className="relative block size-8 shrink-0 overflow-hidden rounded-md bg-surface-3">
+                  {p.image_url ? (
+                    <Image src={p.image_url} alt="" fill sizes="32px" style={imagePositionStyle(p.details)} />
+                  ) : (
+                    <Package className="m-auto size-4 h-full text-fg-3" />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                <span className="shrink-0 font-mono text-xs text-fg-3">
+                  {formatCurrency(p.selling_price, currency)} · {p.current_stock}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {lines.length === 0 ? (
+        <p className="rounded-card border border-dashed border-line-2 py-6 text-center text-[13px] text-fg-3">
+          Search above, or open the list to pick from what&apos;s in stock
+        </p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-line rounded-card border border-line">
+          {lines.map((l) => (
+            <li key={l.product.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:flex-nowrap">
+              <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+                <p className="truncate text-sm text-fg">{l.product.name}</p>
+                <label className="mt-1 flex items-center gap-1 text-xs text-fg-3">
+                  <span>{currency}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={l.unitPrice}
+                    onChange={(e) => setPrice(l.product.id, e.target.value)}
+                    className="h-7 w-16 rounded-md border border-line bg-surface-2 px-1.5 font-mono text-xs text-fg focus:border-accent/60 focus:outline-none"
+                    aria-label="Unit price"
+                  />
+                  <span>each · {l.product.current_stock} in stock</span>
+                </label>
+              </div>
+              <div className="flex items-center rounded-control border border-line-2">
+                <button type="button" onClick={() => setQty(l.product.id, -1)} aria-label="One less" className="grid size-8 place-items-center text-fg-2 hover:text-fg">
+                  <Minus className="size-3.5" />
+                </button>
+                <input
+                  type="number"
+                  min={1}
+                  max={l.product.current_stock}
+                  value={l.quantity}
+                  onChange={(e) => setQtyValue(l.product.id, e.target.value)}
+                  className="h-8 w-10 bg-transparent text-center font-mono text-sm text-fg focus:outline-none"
+                  aria-label="Quantity"
+                />
+                <button type="button" onClick={() => setQty(l.product.id, 1)} aria-label="One more" className="grid size-8 place-items-center text-fg-2 hover:text-fg">
+                  <Plus className="size-3.5" />
+                </button>
+              </div>
+              <Amount value={l.unitPrice * l.quantity} currency={currency} className="ml-auto w-20 text-right text-sm text-fg" />
+              <button
+                type="button"
+                onClick={() => setLines((ls) => ls.filter((x) => x.product.id !== l.product.id))}
+                aria-label={`Remove ${l.product.name}`}
+                className="grid size-8 place-items-center rounded-md text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg"
+              >
+                <X className="size-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+
+  const paymentSection = (
+    <section className={cn(box, "flex flex-col gap-4")}>
+      <div className="flex items-center justify-between gap-3">
+        <h3 className={sectionTitle}>Payment</h3>
+        <Segmented
+          size="sm"
+          value={hasCredit ? "credit" : hasUpi && !hasCash ? "upi" : hasCash && !hasUpi ? "cash" : ("" as "cash")}
+          onChange={(m) => pickMethod(m)}
+          options={[
+            { value: "cash", label: "Cash" },
+            { value: "upi", label: "UPI" },
+            ...(matchedAccount && creditBalance > 0 ? [{ value: "credit" as const, label: "Wallet" }] : []),
+          ]}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <Field label={`Cash (${currency})`}>
+          <Input
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.01"
+            value={cashIn}
+            onChange={(e) => setCashIn(e.target.value)}
+            placeholder={hasCash || (!hasUpi && !hasCredit) ? `${total}` : "0"}
+          />
+        </Field>
+        <Field label={`UPI (${currency})`}>
+          <Input type="number" inputMode="decimal" min="0" step="0.01" value={upiIn} onChange={(e) => setUpiIn(e.target.value)} placeholder="0" />
+        </Field>
+        <Field
+          label={`Wallet (${currency})`}
+          hint={matchedAccount ? (maxCredit > 0 ? `Up to ${formatCurrency(maxCredit, currency)}` : "No credit") : "Pick a saved customer"}
+          className="col-span-2 sm:col-span-1"
+        >
+          <Input
+            type="number"
+            inputMode="decimal"
+            min="0"
+            max={creditBalance > 0 ? creditBalance : undefined}
+            step="0.01"
+            value={creditIn}
+            onChange={(e) => setCreditIn(e.target.value)}
+            placeholder="0"
+            disabled={!matchedAccount || creditBalance <= 0}
+          />
+        </Field>
+      </div>
+
+      {(hasCash || hasUpi || hasCredit) && (
+        <p className="font-mono text-xs text-fg-3">
+          {[hasCash && `cash ${formatCurrency(cashNum, currency)}`, hasUpi && `UPI ${formatCurrency(upiNum, currency)}`, hasCredit && `wallet ${formatCurrency(creditNum, currency)}`]
+            .filter(Boolean)
+            .join(" + ")}{" "}
+          = <span className={totalCollected < total ? "text-warn" : "text-fg"}>{formatCurrency(totalCollected, currency)}</span>
+          {totalCollected < total && <span className="text-warn"> · {formatCurrency(total - totalCollected, currency)} short</span>}
+          {overpay > 0 && <span className="text-ok"> · {formatCurrency(overpay, currency)} to wallet</span>}
+        </p>
+      )}
+
+      {!hasCredit && (
+        <label className="flex cursor-pointer items-start gap-3 rounded-card border border-line px-3 py-2.5">
+          <input
+            type="checkbox"
+            checked={paymentPending}
+            onChange={(e) => setPaymentPending(e.target.checked)}
+            className="mt-0.5 size-4 accent-[#f5c518]"
+          />
+          <span className="text-sm text-fg">
+            Pay later
+            <span className="mt-0.5 block text-xs text-fg-3">Hand over the goods now and collect later. It shows under To collect until marked paid</span>
+          </span>
+        </label>
+      )}
+      {!hasCredit && paymentPending && (
+        <Field
+          label={`Paid now (${currency})`}
+          hint={`${formatCurrency(Math.max(total - (Number(paidNow) || 0), 0), currency)} left to collect`}
+        >
+          <Input type="number" inputMode="decimal" min="0" max={total} step="0.01" value={paidNow} onChange={(e) => setPaidNow(e.target.value)} placeholder="0" />
+        </Field>
+      )}
+
+      <Field label="Note">
+        <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={1} className="min-h-9" placeholder="Optional" />
+      </Field>
+    </section>
+  );
+
+  const totals = (
+    <div className={cn("flex flex-col gap-3", sheet ? "" : "lg:sticky lg:top-20")}>
+      <Receipt className={box}>
+        <Leader label="Subtotal" value={<Amount value={subtotal} currency={currency} />} />
+        {orderType === "delivery" && (
+          <Leader
+            label={freeDelivery ? "Delivery · free" : "Delivery"}
+            value={<Amount value={fee} currency={currency} />}
+            tone={freeDelivery ? "ok" : undefined}
+          />
+        )}
+        <ReceiptRule />
+        <Leader strong label="Total" value={<Amount value={total} currency={currency} className="text-base" />} />
+      </Receipt>
+      <Button type="submit" size="lg" loading={saving} disabled={!creditUsable || lines.length === 0} className="w-full">
+        {lines.length === 0 ? "Add items to continue" : `Complete order · ${formatCurrency(total, currency)}`}
+      </Button>
+    </div>
+  );
 
   return (
     <form
       onSubmit={submit}
       onKeyDown={(e) => {
-        // Enter must never book a sale. This form has a dozen text fields and
-        // implicit submission fires the order from any of them — the fastest of
-        // the duplicate pairs in the books were five seconds apart, far too
-        // quick to have been re-typed. Only the Complete-order button submits.
+        // Enter must never book a sale. Implicit submission from any of the
+        // dozen fields produced duplicate orders seconds apart; only the
+        // Complete button submits.
         if (e.key !== "Enter") return;
         const el = e.target as HTMLElement;
         if (el.tagName === "TEXTAREA") return;
         if (el.tagName === "BUTTON" && (el as HTMLButtonElement).type === "submit") return;
         e.preventDefault();
       }}
-      className="grid gap-4 lg:grid-cols-3"
+      className={sheet ? "flex flex-col gap-4" : "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]"}
     >
-      <div className="space-y-4 lg:col-span-2">
-        <AdminCard title="Add Products">
-          <div className="relative" ref={pickerRef}>
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400 dark:text-stone-500" />
-            <input
-              ref={queryRef}
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setProductActive(0);
-                setPickerOpen(true);
-              }}
-              onFocus={() => setPickerOpen(true)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  setQuery("");
-                  setPickerOpen(false);
-                  return;
-                }
-                if (e.key === "ArrowDown" && !pickerOpen) {
-                  e.preventDefault();
-                  setPickerOpen(true);
-                  setProductActive(0);
-                  return;
-                }
-                if (!showResults) return;
-                if (e.key === "ArrowDown") {
-                  e.preventDefault();
-                  setProductActive((i) => Math.min(i + 1, results.length - 1));
-                } else if (e.key === "ArrowUp") {
-                  e.preventDefault();
-                  setProductActive((i) => Math.max(i - 1, 0));
-                } else if (e.key === "Enter") {
-                  e.preventDefault();
-                  const p = results[productActive];
-                  if (p && p.current_stock > 0) add(p);
-                }
-              }}
-              placeholder="Search products to add…"
-              className={`h-10 w-full rounded-lg border pl-9 pr-11 text-sm ${inputTheme}`}
-            />
-            <button
-              type="button"
-              aria-label={pickerOpen ? "Hide product list" : "Show all in-stock products"}
-              aria-expanded={pickerOpen}
-              onClick={() => {
-                setProductActive(0);
-                setPickerOpen((o) => !o);
-                queryRef.current?.focus();
-              }}
-              className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-md text-stone-500 transition hover:bg-black/5 dark:text-stone-400 dark:hover:bg-white/10"
-            >
-              <ChevronDown className={`h-4 w-4 transition ${pickerOpen ? "rotate-180" : ""}`} />
-            </button>
-            {showResults && (
-              <div className="absolute z-10 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-black/15 bg-white text-black shadow-xl dark:border-white/15 dark:bg-stone-900 dark:text-white">
-                {results.map((p, i) => (
-                  <button
-                    type="button"
-                    key={p.id}
-                    onClick={() => add(p)}
-                    onMouseEnter={() => setProductActive(i)}
-                    disabled={p.current_stock <= 0}
-                    className={`flex w-full items-center gap-3 px-3 py-2 text-left text-sm text-stone-700 hover:bg-black/5 dark:text-stone-200 dark:hover:bg-white/10 disabled:opacity-40 ${
-                      i === productActive ? "bg-black/5 dark:bg-white/10" : ""
-                    }`}
-                  >
-                    <span className="relative block h-9 w-9 shrink-0 overflow-hidden rounded-md bg-stone-100 dark:bg-stone-800">
-                      {p.image_url ? (
-                        <Image
-                          src={p.image_url}
-                          alt=""
-                          fill
-                          sizes="36px"
-                          style={imagePositionStyle(p.details)}
-                        />
-                      ) : (
-                        <span className="grid h-full w-full place-items-center text-base">🍫</span>
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                    <span className="shrink-0 text-xs text-gray-500">
-                      {formatCurrency(p.selling_price, currency)} · stock {p.current_stock}
-                    </span>
-                  </button>
-                ))}
+      {sheet ? (
+        <>
+          {customerSection}
+          {productsSection}
+          {paymentSection}
+          <div className="sticky -bottom-4 -mx-4 border-t sm:-bottom-5 border-line bg-canvas/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-fg-3">{lines.length} item{lines.length === 1 ? "" : "s"}{orderType === "delivery" ? ` · delivery ${formatCurrency(fee, currency)}` : ""}</p>
+                <Amount value={total} currency={currency} className="text-lg text-fg" />
               </div>
-            )}
-          </div>
-
-          <div className="mt-4 space-y-2">
-            {lines.length === 0 && <p className="py-6 text-center text-sm text-stone-500 dark:text-stone-400">No items added.</p>}
-            {lines.map((l) => (
-              <div key={l.product.id} className="flex items-center gap-3 rounded-lg bg-stone-50 p-2.5 dark:bg-stone-900">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-stone-950 dark:text-white">{l.product.name}</p>
-                  <div className="mt-1 flex items-center gap-1 text-xs text-stone-500 dark:text-stone-400">
-                    <span>{currency}</span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={l.unitPrice}
-                      onChange={(e) => setPrice(l.product.id, e.target.value)}
-                      className={`h-7 w-16 rounded-md px-1.5 text-xs ${inputTheme}`}
-                      aria-label="Unit price"
-                    />
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => setQty(l.product.id, -1)} className="grid h-7 w-7 place-items-center rounded-md bg-black/5 text-stone-950 dark:bg-white/10 dark:text-white">
-                    <Minus className="h-3 w-3" />
-                  </button>
-                  <input
-                    type="number"
-                    min={1}
-                    max={l.product.current_stock}
-                    value={l.quantity}
-                    onChange={(e) => setQtyValue(l.product.id, e.target.value)}
-                    className={`h-7 w-14 rounded-md px-1 text-center text-sm font-bold ${inputTheme}`}
-                    aria-label="Quantity"
-                  />
-                  <button type="button" onClick={() => setQty(l.product.id, 1)} className="grid h-7 w-7 place-items-center rounded-md bg-black/5 text-stone-950 dark:bg-white/10 dark:text-white">
-                    <Plus className="h-3 w-3" />
-                  </button>
-                </div>
-                <span className="w-16 text-right text-sm text-stone-950 dark:text-white">
-                  {formatCurrency(l.unitPrice * l.quantity, currency)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setLines((ls) => ls.filter((x) => x.product.id !== l.product.id))}
-                  className="text-stone-500 hover:text-red-400 dark:text-stone-400"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </AdminCard>
-
-        <AdminCard title="Customer">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <Label className="text-stone-700 dark:text-stone-300">Name</Label>
-              <Autocomplete
-                required
-                value={customer.name}
-                onChange={(v) => setCustomer((c) => ({ ...c, name: v }))}
-                items={accountMatches}
-                getKey={(a) => `${a.kind}:${a.id}`}
-                getLabel={(a) => a.name}
-                onPick={pickAccount}
-                renderRight={(a) =>
-                  `${a.kind === "user" ? "App user" : "Walk-in"}${a.phone ? ` · ${a.phone}` : ""}`
-                }
-                placeholder="Type a name, phone or email…"
-                inputClassName={inputTheme}
-              />
-              {matchedAccount && (
-                <p className="mt-1.5 text-xs text-emerald-600 dark:text-emerald-400">
-                  {matchedAccount.kind === "user"
-                    ? "Billed to their app account"
-                    : "Merges with saved customer"}
-                  {matchedAccount.phone ? ` · ${matchedAccount.phone}` : ""}
-                </p>
-              )}
-              {matchedAccount && (
-                <span
-                  className={`mt-1.5 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
-                    creditBalance > 0
-                      ? "border-lime-500/40 bg-lime-50 text-lime-800 dark:bg-lime-400/10 dark:text-lime-300"
-                      : creditBalance < 0
-                        ? "border-amber-400/40 bg-amber-50 text-amber-800 dark:bg-amber-400/10 dark:text-amber-300"
-                        : "border-black/10 text-stone-500 dark:border-white/10 dark:text-stone-400"
-                  }`}
-                >
-                  <WalletIcon className="h-3.5 w-3.5" />
-                  {creditBalance < 0
-                    ? `Owes ${formatCurrency(Math.abs(creditBalance), currency)}`
-                    : `Wallet credit: ${formatCurrency(creditBalance, currency)}`}
-                </span>
-              )}
-            </div>
-            <div>
-              <Label className="text-stone-700 dark:text-stone-300">Phone (optional)</Label>
-              <Input value={customer.phone} onChange={(e) => setCustomer((c) => ({ ...c, phone: e.target.value }))} className={inputTheme} />
-            </div>
-
-            {orderType === "delivery" && (
-              <div>
-                <Label className="text-stone-700 dark:text-stone-300">Room number</Label>
-                <Input required value={customer.room} onChange={(e) => setCustomer((c) => ({ ...c, room: e.target.value }))} className={inputTheme} />
-              </div>
-            )}
-            <div className={orderType === "delivery" ? "" : "sm:col-span-2"}>
-              <Label className="text-stone-700 dark:text-stone-300">Notes</Label>
-              <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} className={inputTheme} rows={1} />
+              <Button type="submit" size="lg" loading={saving} disabled={!creditUsable || lines.length === 0}>
+                Complete order
+              </Button>
             </div>
           </div>
-        </AdminCard>
-      </div>
-
-      <div className="space-y-4">
-        <AdminCard title="Order Settings">
-          <div className="space-y-4">
-            <div>
-              <Label className="text-stone-700 dark:text-stone-300">Order type</Label>
-              <Select value={orderType} onChange={(e) => setOrderType(e.target.value as OrderType)} className={inputTheme}>
-                <option value="pickup">Pickup (Free)</option>
-                <option value="delivery">
-                  Delivery ({freeDelivery ? "free — promo" : `+${formatCurrency(deliveryFee, currency)}`})
-                </option>
-              </Select>
-            </div>
-
-            {/* ── Payment method buttons ── */}
-            <div>
-              <Label className="text-stone-700 dark:text-stone-300">Payment method</Label>
-              <div className="mt-1 grid grid-cols-3 gap-2">
-                {(["cash", "upi", "credit"] as const).map((m) => {
-                  const isActive =
-                    m === "cash"   ? hasCash && !hasUpi && !hasCredit :
-                    m === "upi"    ? hasUpi  && !hasCash && !hasCredit :
-                    hasCredit;
-                  const label = m === "cash" ? "Cash" : m === "upi" ? "UPI" : "Credit";
-                  const disabled = m === "credit" && (!matchedAccount || creditBalance <= 0);
-                  return (
-                    <button
-                      key={m}
-                      type="button"
-                      disabled={disabled}
-                      title={m === "credit" && disabled ? "Link a customer with wallet balance to use credit" : undefined}
-                      onClick={() => pickMethod(m)}
-                      className={`rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
-                        isActive
-                          ? "border-indigo-500 bg-indigo-500 text-white dark:border-indigo-400 dark:bg-indigo-500"
-                          : "border-black/15 bg-white text-stone-700 hover:bg-stone-50 dark:border-white/15 dark:bg-black dark:text-stone-200 dark:hover:bg-white/5"
-                      } disabled:cursor-not-allowed disabled:opacity-40`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-              {matchedAccount && creditBalance > 0 && (
-                <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
-                  Wallet: {formatCurrency(creditBalance, currency)} available
-                </p>
-              )}
-            </div>
-
-            {/* ── Three amount fields — always visible ── */}
-            <div className="space-y-3">
-              <div>
-                <Label className="text-stone-700 dark:text-stone-300">
-                  Cash received ({currency})
-                </Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={cashIn}
-                  onChange={(e) => setCashIn(e.target.value)}
-                  placeholder={hasCash || (!hasUpi && !hasCredit) ? `${total}` : "0"}
-                  className={inputTheme}
-                />
-              </div>
-
-              <div>
-                <Label className="text-stone-700 dark:text-stone-300">
-                  UPI received ({currency})
-                </Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={upiIn}
-                  onChange={(e) => setUpiIn(e.target.value)}
-                  placeholder="0"
-                  className={inputTheme}
-                />
-              </div>
-
-              <div>
-                <Label className={`text-stone-700 dark:text-stone-300 ${!matchedAccount ? "opacity-50" : ""}`}>
-                  Credit received ({currency})
-                  {matchedAccount && maxCredit > 0 && (
-                    <span className="ml-1 font-normal text-stone-500 dark:text-stone-400">
-                      — max {formatCurrency(maxCredit, currency)}
-                    </span>
-                  )}
-                </Label>
-                <Input
-                  type="number"
-                  min="0"
-                  max={creditBalance > 0 ? creditBalance : undefined}
-                  step="0.01"
-                  value={creditIn}
-                  onChange={(e) => setCreditIn(e.target.value)}
-                  placeholder="0"
-                  disabled={!matchedAccount || creditBalance <= 0}
-                  className={`${inputTheme} disabled:opacity-40`}
-                />
-                {!matchedAccount && (
-                  <p className="mt-1 text-xs text-stone-400 dark:text-stone-500">
-                    Link a customer to enable wallet deduction.
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* ── Breakdown hint ── */}
-            {(hasCash || hasUpi || hasCredit) && (
-              <div className="rounded-lg border border-black/10 bg-stone-50 px-3 py-2 text-xs text-stone-600 dark:border-white/10 dark:bg-white/5 dark:text-stone-300">
-                {hasCash && <span>Cash {formatCurrency(cashNum, currency)}</span>}
-                {hasCash && (hasUpi || hasCredit) && <span className="mx-1 opacity-40">+</span>}
-                {hasUpi && <span>UPI {formatCurrency(upiNum, currency)}</span>}
-                {hasUpi && hasCredit && <span className="mx-1 opacity-40">+</span>}
-                {hasCredit && <span>Wallet {formatCurrency(creditNum, currency)}</span>}
-                <span className="mx-1 opacity-40">=</span>
-                <span className={totalCollected < total ? "text-amber-600 dark:text-amber-400" : totalCollected > total ? "text-lime-600 dark:text-lime-400" : "font-semibold"}>
-                  {formatCurrency(totalCollected, currency)}
-                </span>
-                {totalCollected < total && (
-                  <span className="ml-1 text-amber-600 dark:text-amber-400">
-                    ({formatCurrency(total - totalCollected, currency)} short)
-                  </span>
-                )}
-                {overpay > 0 && (
-                  <span className="ml-1 text-lime-600 dark:text-lime-400">
-                    · {formatCurrency(overpay, currency)} → wallet
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Payment pending (non-credit only) */}
-            {!hasCredit && (
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-amber-300/60 bg-amber-50 p-3 dark:border-amber-400/20 dark:bg-amber-400/10">
-                <input
-                  type="checkbox"
-                  checked={paymentPending}
-                  onChange={(e) => setPaymentPending(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-amber-500"
-                />
-                <span className="text-sm text-stone-700 dark:text-stone-200">
-                  Payment pending
-                  <span className="mt-0.5 block text-xs text-stone-500 dark:text-stone-400">
-                    Hand over the goods now but collect later (e.g. UPI/server down). Mark it paid from the Orders page.
-                  </span>
-                </span>
-              </label>
-            )}
-            {!hasCredit && paymentPending && (
-              <div>
-                <Label className="text-stone-700 dark:text-stone-300">Paid now ({currency}) — optional</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  max={total}
-                  step="0.01"
-                  value={paidNow}
-                  onChange={(e) => setPaidNow(e.target.value)}
-                  placeholder="0"
-                  className={inputTheme}
-                />
-                <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
-                  Paid {formatCurrency(Math.min(Math.max(Number(paidNow) || 0, 0), total), currency)} ·{" "}
-                  Pending {formatCurrency(Math.max(total - (Number(paidNow) || 0), 0), currency)} of{" "}
-                  {formatCurrency(total, currency)}
-                </p>
-              </div>
-            )}
+        </>
+      ) : (
+        <>
+          <div className="flex min-w-0 flex-col gap-4">
+            {customerSection}
+            {productsSection}
           </div>
-        </AdminCard>
-
-        <AdminCard title="Summary">
-          <div className="space-y-1.5 text-sm">
-            <div className="num-row text-stone-600 dark:text-stone-400">
-              <span>Subtotal</span>
-              <span className="text-stone-950 dark:text-white">{formatCurrency(subtotal, currency)}</span>
-            </div>
-            {orderType === "delivery" && (
-              <div className="num-row text-stone-600 dark:text-stone-400">
-                <span>Delivery fee</span>
-                {freeDelivery ? (
-                  <span className="font-semibold text-lime-600 dark:text-lime-400">FREE</span>
-                ) : (
-                  <span className="text-stone-950 dark:text-white">{formatCurrency(fee, currency)}</span>
-                )}
-              </div>
-            )}
-            {freeDelivery && (
-              <p className="break-words text-xs text-stone-500 dark:text-stone-400">
-                Promo — the shop still pays the partner {formatCurrency(Number(settings.delivery_person_share ?? 8), currency)}.
-              </p>
-            )}
-            <div className="num-row border-t border-black/10 pt-2 text-base font-bold text-stone-950 dark:border-white/10 dark:text-white">
-              <span>Total</span>
-              <span>{formatCurrency(total, currency)}</span>
-            </div>
+          <div className="flex min-w-0 flex-col gap-4">
+            {paymentSection}
+            {totals}
           </div>
-        </AdminCard>
-
-        <Button type="submit" loading={saving} disabled={!creditUsable} variant="dark" className="w-full">
-          {hasCredit
-            ? `Complete · ${formatCurrency(creditNum, currency)} wallet${cashNum > 0 ? ` + ${formatCurrency(cashNum, currency)} cash` : ""}${upiNum > 0 ? ` + ${formatCurrency(upiNum, currency)} UPI` : ""}`
-            : "Complete Order"}
-        </Button>
-      </div>
+        </>
+      )}
 
       <ConfirmDialog
         open={!!duplicate}
         title="This order was already entered"
         description={
           duplicate
-            ? `${duplicate.order_number} booked the same items for ${customer.name.trim()} at ${formatTime(duplicate.created_at)}. Saving again charges the customer twice and takes the stock twice. Only continue if this really is a second, separate sale.`
+            ? `${duplicate.order_number} booked the same items for ${customer.name.trim()} at ${formatTime(duplicate.created_at)}. Saving again charges the customer twice and takes the stock twice. Only continue if this really is a second sale.`
             : ""
         }
         confirmLabel="Yes, it's a second sale"

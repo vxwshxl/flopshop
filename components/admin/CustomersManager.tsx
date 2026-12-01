@@ -6,28 +6,28 @@ import { useRouter } from "next/navigation";
 import { Pencil, Trash2, Plus, Merge, Wallet as WalletIcon, History } from "lucide-react";
 import toast from "react-hot-toast";
 import { deleteCustomerAction, mergeCustomersAction } from "@/app/admin/customers/actions";
-import { PageHeader } from "@/components/admin/StatCard";
+import { Page, PageHeader, Amount } from "@/components/admin/kit";
+import { DataTable, Segmented, type Column } from "@/components/admin/DataTable";
 import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
-import { Pagination, usePagination } from "@/components/ui/pagination";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CustomerFormModal } from "@/components/admin/CustomerFormModal";
-import { TableToolbar, SortHeader } from "@/components/admin/TableControls";
-import { TableScroll, tablePageClass, tableCardClass, stickyHead } from "@/components/admin/TableShell";
 import { WalletPanel } from "@/components/admin/WalletPanel";
-import { useTableControls, byText, byDate } from "@/lib/hooks/useTableControls";
+import { byText, byNum } from "@/lib/hooks/useTableControls";
 import { usePersistentState } from "@/lib/hooks/usePersistentState";
-import { formatCurrency } from "@/lib/utils/formatters";
 import type { Customer, Hostel } from "@/lib/types";
 
 export function CustomersManager({
   customers: initial,
   hostels,
   balances = {},
+  dues = {},
 }: {
   customers: Customer[];
   hostels: Hostel[];
   balances?: Record<string, number>;
+  /** Unpaid order balances per customer id. */
+  dues?: Record<string, { amount: number; count: number }>;
 }) {
   const [customers, setCustomers] = useState(initial);
   const [editing, setEditing] = useState<Customer | null>(null);
@@ -43,37 +43,13 @@ export function CustomersManager({
   const [merging, setMerging] = useState(false);
   const router = useRouter();
   // Store-credit filter: all / credit (balance > 0) / debt (< 0) / settled (= 0).
-  const [balanceFilter, setBalanceFilter] = usePersistentState<"all" | "credit" | "debt" | "settled">(
-    "admin:customers:balance",
-    "all"
-  );
+  const [balanceFilter, setBalanceFilter] = usePersistentState<"all" | "owes" | "credit">("admin:customers:filter", "all");
   const byBalance =
     balanceFilter === "all"
       ? customers
-      : customers.filter((c) => {
-          const bal = balances[c.id] ?? 0;
-          if (balanceFilter === "credit") return bal > 0;
-          if (balanceFilter === "debt") return bal < 0;
-          return bal === 0; // settled
-        });
-  const ctl = useTableControls(byBalance, {
-    searchFields: (c) => [c.name, c.phone, c.room_number, c.hostel_block],
-    dateField: (c) => c.created_at,
-    sorters: {
-      name: byText((c) => c.name),
-      room: byText((c) => c.room_number),
-      created: byDate((c) => c.created_at),
-    },
-    initialSort: "name",
-    initialDir: "asc",
-    persistKey: "admin:customers:ctl",
-  });
-  const { page, setPage, perPage, setPerPage, total, totalPages, pageItems } = usePagination(
-    ctl.rows,
-    20,
-    "admin:customers:pg"
-  );
-
+      : customers.filter((c) =>
+          balanceFilter === "credit" ? (balances[c.id] ?? 0) > 0 : (dues[c.id]?.amount ?? 0) > 0 || (balances[c.id] ?? 0) < 0
+        );
   function openAdd() {
     setEditing(null);
     setShowModal(true);
@@ -113,7 +89,7 @@ export function CustomersManager({
       return n;
     });
     setConfirmDelete(null);
-    toast.success("Customer deleted.");
+    toast.success("Customer deleted");
     router.refresh();
   }
 
@@ -129,14 +105,14 @@ export function CustomersManager({
   const selectedCustomers = customers.filter((c) => selected.has(c.id));
 
   function openMerge() {
-    if (selected.size < 2) return toast.error("Select 2 or more customers to merge.");
+    if (selected.size < 2) return toast.error("Select two or more customers to merge");
     // Default to keeping the first selected (admin can change it in the modal).
     setPrimaryId(selectedCustomers[0]?.id ?? null);
     setShowMerge(true);
   }
 
   async function handleMerge() {
-    if (!primaryId) return toast.error("Pick a customer to keep.");
+    if (!primaryId) return toast.error("Pick the customer to keep");
     const duplicateIds = selectedCustomers.map((c) => c.id).filter((id) => id !== primaryId);
     setMerging(true);
     const res = await mergeCustomersAction(primaryId, duplicateIds);
@@ -146,137 +122,146 @@ export function CustomersManager({
     setSelected(new Set());
     setShowMerge(false);
     setPrimaryId(null);
-    toast.success(`Merged ${res.mergedCount} duplicate${res.mergedCount === 1 ? "" : "s"}.`);
+    toast.success(`Merged ${res.mergedCount} duplicate${res.mergedCount === 1 ? "" : "s"}`);
     router.refresh();
   }
 
+  const columns: Column<Customer>[] = [
+    {
+      key: "name",
+      header: "Name",
+      sort: byText((c) => c.name),
+      mobile: "title",
+      cell: (c) => <span className="text-fg">{c.name}</span>,
+    },
+    {
+      key: "phone",
+      header: "Phone",
+      mobile: "meta",
+      cell: (c) => <span className="font-mono text-[13px] text-fg-2">{c.phone || "—"}</span>,
+    },
+    {
+      key: "room",
+      header: "Room",
+      sort: byText((c) => `${c.hostel_block ?? ""} ${c.room_number ?? ""}`),
+      hideBelow: "lg",
+      mobile: "meta",
+      cell: (c) => (
+        <span className="text-fg-2">{[c.hostel_block, c.room_number && `Rm ${c.room_number}`].filter(Boolean).join(", ") || "—"}</span>
+      ),
+    },
+    {
+      key: "owes",
+      header: "Owes",
+      align: "right",
+      sort: byNum((c) => (dues[c.id]?.amount ?? 0) + Math.max(-(balances[c.id] ?? 0), 0)),
+      defaultDir: "desc",
+      mobile: "value",
+      cell: (c) => {
+        const d = dues[c.id];
+        const debt = Math.max(-(balances[c.id] ?? 0), 0);
+        const total = (d?.amount ?? 0) + debt;
+        return total > 0 ? (
+          <Link
+            href={`/admin/orders?pay=unsettled&q=${encodeURIComponent(c.name)}`}
+            onClick={(e) => e.stopPropagation()}
+            className="text-warn hover:underline"
+            title={[d && `${d.count} unpaid order${d.count === 1 ? "" : "s"}`, debt && `wallet debt`].filter(Boolean).join(" + ")}
+          >
+            <Amount value={total} currency="₹" />
+          </Link>
+        ) : (
+          <span className="text-fg-3">—</span>
+        );
+      },
+    },
+    {
+      key: "credit",
+      header: "Wallet",
+      align: "right",
+      sort: byNum((c) => balances[c.id] ?? 0),
+      defaultDir: "desc",
+      mobile: "meta",
+      mobileLabel: "Wallet",
+      cell: (c) =>
+        (balances[c.id] ?? 0) > 0 ? <Amount value={balances[c.id]} currency="₹" className="text-ok" /> : <span className="text-fg-3">—</span>,
+    },
+    {
+      key: "actions",
+      header: <span className="sr-only">Actions</span>,
+      align: "right",
+      interactive: true,
+      mobile: "actions",
+      className: "w-[1%] whitespace-nowrap",
+      cell: (c) => (
+        <span className="inline-flex gap-1">
+          <Link href={`/admin/customers/${c.id}`} title="Order history" aria-label={`Order history for ${c.name}`} className="focus-ring grid size-8 place-items-center rounded-control text-fg-2 hover:bg-surface-2 hover:text-fg">
+            <History className="size-4" />
+          </Link>
+          <Button size="icon-sm" variant="ghost" title="Wallet" aria-label={`Wallet for ${c.name}`} onClick={() => setCreditCustomer(c)}>
+            <WalletIcon />
+          </Button>
+          <Button size="icon-sm" variant="ghost" title="Edit" aria-label={`Edit ${c.name}`} onClick={() => openEdit(c)}>
+            <Pencil />
+          </Button>
+          <Button size="icon-sm" variant="ghost" title="Delete" aria-label={`Delete ${c.name}`} onClick={() => setConfirmDelete(c)} disabled={deleting === c.id} className="hover:text-danger">
+            <Trash2 />
+          </Button>
+        </span>
+      ),
+    },
+  ];
+
+  const owingCount = customers.filter((c) => (dues[c.id]?.amount ?? 0) > 0 || (balances[c.id] ?? 0) < 0).length;
+
   return (
-    <div className={tablePageClass}>
+    <Page>
       <PageHeader
         title="Customers"
-        action={
-          <div className="flex gap-2">
-            {selected.size >= 2 && (
-              <Button variant="outline" onClick={openMerge}>
-                <Merge className="h-4 w-4" /> Merge ({selected.size})
-              </Button>
-            )}
-            <Button onClick={openAdd}>
-              <Plus className="h-4 w-4" /> Add customer
-            </Button>
-          </div>
+        meta={`${customers.length}`}
+        description="Walk-in customers. Select two or more to merge duplicates"
+        actions={
+          <Button onClick={openAdd}>
+            <Plus /> New customer
+          </Button>
         }
       />
-
-      <div className={tableCardClass}>
-        <div className="shrink-0">
-          <TableToolbar
-            query={ctl.query}
-            onQuery={ctl.setQuery}
-            placeholder="Search name, phone or room…"
-            from={ctl.from}
-            to={ctl.to}
-            onFrom={ctl.setFrom}
-            onTo={ctl.setTo}
-            hasDateFilter={ctl.hasDateFilter}
-            onClearDates={ctl.clearDates}
-          >
-            <Select
-              value={balanceFilter}
-              onChange={(e) => setBalanceFilter(e.target.value as typeof balanceFilter)}
-              className="w-40 lg:w-44"
-            >
-              <option value="all">All balances</option>
-              <option value="credit">Has credit</option>
-              <option value="debt">Has debt</option>
-              <option value="settled">Settled (₹0)</option>
-            </Select>
-          </TableToolbar>
-        </div>
-        <TableScroll>
-          <table className="w-full min-w-[46rem] text-sm">
-            <thead className={stickyHead}>
-              <tr className="border-b border-black/10 text-left text-xs text-black/50 dark:border-white/10 dark:text-white/50">
-                <th className="w-10 p-3"></th>
-                <SortHeader label="Name" sortKey="name" activeKey={ctl.sortKey} dir={ctl.dir} onSort={ctl.toggleSort} />
-                <th className="p-3">Phone</th>
-                <SortHeader label="Room" sortKey="room" activeKey={ctl.sortKey} dir={ctl.dir} onSort={ctl.toggleSort} />
-                <th className="p-3">Hostel</th>
-                <th className="p-3 text-right">Credit</th>
-                <th className="p-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="text-black/75 dark:text-white/75">
-              {ctl.rows.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="p-8 text-center text-black/50 dark:text-white/50">
-                    {customers.length === 0 ? "No customers yet." : "No customers match these filters."}
-                  </td>
-                </tr>
-              )}
-              {pageItems.map((c) => (
-                <tr
-                  key={c.id}
-                  onClick={() => openEdit(c)}
-                  className="cursor-pointer border-b border-black/10 last:border-0 hover:bg-yellow-400/10 dark:border-white/10"
-                >
-                  <td className="p-3" onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      checked={selected.has(c.id)}
-                      onChange={() => toggleSelect(c.id)}
-                      className="h-4 w-4 accent-yellow-400"
-                      aria-label={`Select ${c.name}`}
-                    />
-                  </td>
-                  <td className="p-3 font-medium text-white">{c.name}</td>
-                  <td className="p-3">{c.phone}</td>
-                  <td className="p-3 text-black/50 dark:text-white/50">{c.room_number ?? "—"}</td>
-                  <td className="p-3 text-black/50 dark:text-white/50">{c.hostel_block ?? "—"}</td>
-                  <td className="p-3 text-right font-medium">
-                    {balances[c.id] ? (
-                      <span className={balances[c.id] < 0 ? "text-amber-600 dark:text-amber-400" : "text-lime-600 dark:text-lime-400"}>
-                        {formatCurrency(balances[c.id], "₹")}
-                      </span>
-                    ) : (
-                      <span className="text-black/30 dark:text-white/30">—</span>
-                    )}
-                  </td>
-                  <td className="p-3" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex justify-end gap-2">
-                      <Link
-                        href={`/admin/customers/${c.id}`}
-                        className="rounded-md p-1.5 text-black/50 hover:bg-yellow-400 hover:text-black dark:text-white/50"
-                        aria-label={`Order history for ${c.name}`}
-                        title="Order history"
-                      >
-                        <History className="h-4 w-4" />
-                      </Link>
-                      <button onClick={() => setCreditCustomer(c)} className="rounded-md p-1.5 text-black/50 hover:bg-yellow-400 hover:text-black dark:text-white/50" aria-label="Credit">
-                        <WalletIcon className="h-4 w-4" />
-                      </button>
-                      <button onClick={() => openEdit(c)} className="rounded-md p-1.5 text-black/50 hover:bg-yellow-400 hover:text-black dark:text-white/50" aria-label="Edit">
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={() => setConfirmDelete(c)}
-                        disabled={deleting === c.id}
-                        className="rounded-md p-1.5 text-black/50 hover:bg-yellow-400 hover:text-black disabled:opacity-50 dark:text-white/50"
-                        aria-label="Delete"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableScroll>
-        <div className="shrink-0">
-          <Pagination page={page} totalPages={totalPages} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />
-        </div>
-      </div>
+      <DataTable
+        rows={byBalance}
+        columns={columns}
+        rowKey={(c) => c.id}
+        onRowClick={openEdit}
+        persistKey="admin:customers"
+        initialSort="name"
+        initialDir="asc"
+        fill
+        search={{ fields: (c) => [c.name, c.phone, c.room_number, c.hostel_block, c.email], placeholder: "Name, phone or room" }}
+        filters={
+          <Segmented
+            value={balanceFilter}
+            onChange={setBalanceFilter}
+            options={[
+              { value: "all", label: "All" },
+              { value: "owes", label: "Owes", count: owingCount },
+              { value: "credit", label: "Has credit" },
+            ]}
+          />
+        }
+        selection={{ selected, onChange: setSelected, label: (c) => c.name }}
+        selectionBar={(sel) => (
+          <>
+            <span className="text-fg">{sel.size} selected</span>
+            <span className="ml-auto flex gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+                Clear
+              </Button>
+              <Button size="sm" variant="outline" onClick={openMerge} disabled={sel.size < 2}>
+                <Merge /> Merge {sel.size}
+              </Button>
+            </span>
+          </>
+        )}
+      />
 
       <CustomerFormModal
         open={showModal}
@@ -286,9 +271,23 @@ export function CustomersManager({
         onSaved={handleSaved}
       />
 
-      <Modal open={showMerge} onClose={() => setShowMerge(false)} title="Merge customers">
-        <p className="mb-3 text-sm text-black/60 dark:text-white/60">
-          Choose the record to <span className="font-semibold text-black dark:text-white">keep</span>. The others
+      <Modal
+        open={showMerge}
+        onClose={() => setShowMerge(false)}
+        title="Merge customers"
+        footer={
+          <>
+            <Button type="button" variant="ghost" onClick={() => setShowMerge(false)} disabled={merging}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={handleMerge} loading={merging}>
+              Merge into selected
+            </Button>
+          </>
+        }
+      >
+        <p className="mb-3 text-sm text-fg-2">
+          Choose the record to <span className="font-medium text-fg">keep</span>. The others
           are deleted, their details fill any blanks on the kept record, and past orders are re-pointed to its name.
         </p>
         <div className="space-y-2">
@@ -297,8 +296,8 @@ export function CustomersManager({
               key={c.id}
               className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition ${
                 primaryId === c.id
-                  ? "border-yellow-400 bg-yellow-400/10"
-                  : "border-black/10 hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5"
+                  ? "border-accent/60 bg-accent/[0.06]"
+                  : "border-line hover:bg-surface-2"
               }`}
             >
               <input
@@ -306,11 +305,11 @@ export function CustomersManager({
                 name="merge-primary"
                 checked={primaryId === c.id}
                 onChange={() => setPrimaryId(c.id)}
-                className="h-4 w-4 accent-yellow-400"
+                className="h-4 w-4 accent-[#f5c518]"
               />
               <span>
-                <span className="block font-medium text-black dark:text-white">{c.name}</span>
-                <span className="block text-xs text-black/50 dark:text-white/50">
+                <span className="block font-medium text-fg">{c.name}</span>
+                <span className="block text-xs text-fg-2">
                   {c.phone || "no phone"}
                   {c.room_number ? ` · Room ${c.room_number}` : ""}
                 </span>
@@ -318,20 +317,12 @@ export function CustomersManager({
             </label>
           ))}
         </div>
-        <div className="mt-4 flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={() => setShowMerge(false)} disabled={merging}>
-            Cancel
-          </Button>
-          <Button type="button" onClick={handleMerge} loading={merging}>
-            Merge into selected
-          </Button>
-        </div>
       </Modal>
 
       <Modal
         open={!!creditCustomer}
         onClose={() => setCreditCustomer(null)}
-        title={creditCustomer ? `Store credit — ${creditCustomer.name}` : "Store credit"}
+        title={creditCustomer ? `Wallet · ${creditCustomer.name}` : "Wallet"}
       >
         {creditCustomer && (
           <WalletPanel
@@ -342,30 +333,16 @@ export function CustomersManager({
         )}
       </Modal>
 
-      <Modal open={!!confirmDelete} onClose={() => setConfirmDelete(null)} title="Delete customer?">
-        <p className="mb-4 text-sm text-black/60 dark:text-white/60">
-          Delete <span className="font-semibold text-black dark:text-white">{confirmDelete?.name}</span>? This
-          can&apos;t be undone.
-        </p>
-        <div className="flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setConfirmDelete(null)}
-            disabled={deleting === confirmDelete?.id}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            variant="danger"
-            onClick={handleDelete}
-            loading={deleting === confirmDelete?.id}
-          >
-            Delete
-          </Button>
-        </div>
-      </Modal>
-    </div>
+      <ConfirmDialog
+        open={!!confirmDelete}
+        title={`Delete ${confirmDelete?.name ?? "customer"}?`}
+        description="Their past orders stay. This can't be undone."
+        confirmLabel="Delete customer"
+        destructive
+        loading={deleting === confirmDelete?.id}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(null)}
+      />
+    </Page>
   );
 }

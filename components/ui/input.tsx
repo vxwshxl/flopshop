@@ -6,11 +6,11 @@ import { Check, ChevronDown, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 
 const fieldBase =
-  "w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white placeholder:text-white/40 focus:border-lime-400 focus:outline-none focus:ring-2 focus:ring-lime-400/30 disabled:cursor-not-allowed disabled:opacity-50";
+  "w-full rounded-control border border-line-2 bg-surface-2 px-3 py-2 text-sm text-fg placeholder:text-fg-3 transition-[border-color,box-shadow] hover:border-white/20 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-50";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   ({ className, ...props }, ref) => (
-    <input ref={ref} className={cn("h-10", fieldBase, className)} {...props} />
+    <input ref={ref} className={cn("h-9", fieldBase, className)} {...props} />
   )
 );
 Input.displayName = "Input";
@@ -307,7 +307,7 @@ export function Select({
             selectMatchingOption(event.key);
           }
         }}
-        className="flex h-10 w-full items-center justify-between gap-3 rounded-lg border border-white/15 bg-white/5 px-3 text-left text-sm text-white transition hover:bg-white/10 focus:border-lime-400 focus:outline-none focus:ring-2 focus:ring-lime-400/30 disabled:pointer-events-none disabled:opacity-50"
+        className="flex h-9 w-full items-center justify-between gap-3 rounded-control border border-line-2 bg-surface-2 px-3 text-left text-sm text-fg transition-[border-color,box-shadow] hover:border-white/20 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:pointer-events-none disabled:opacity-50"
       >
         <span className="min-w-0 truncate">{selected?.label ?? "Select"}</span>
         <ChevronDown className={cn("h-4 w-4 shrink-0 opacity-60 transition", open && "rotate-180")} />
@@ -326,11 +326,11 @@ export function Select({
               width: rect.width,
               zIndex: 1000,
             }}
-            className="flex max-h-72 flex-col overflow-hidden rounded-lg border border-white/15 bg-[#0c0c0c] p-1 text-sm text-white shadow-2xl"
+            className="flex max-h-72 flex-col overflow-hidden rounded-card border border-line-2 bg-surface-2 p-1 text-sm text-fg shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)]"
           >
             {showSearch && (
               <div className="relative mb-1 shrink-0">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/40" />
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-fg-3" />
                 <input
                   ref={searchRef}
                   value={filter}
@@ -341,13 +341,13 @@ export function Select({
                   onKeyDown={menuKeyDown}
                   placeholder={searchPlaceholder}
                   autoComplete="off"
-                  className="h-9 w-full rounded-md border border-white/15 bg-white/5 pl-8 pr-2.5 text-sm text-white placeholder:text-white/40 focus:border-lime-400 focus:outline-none"
+                  className="h-8 w-full rounded-md border border-line bg-surface pl-8 pr-2.5 text-sm text-fg placeholder:text-fg-3 focus:border-accent/60 focus:outline-none"
                 />
               </div>
             )}
             <div className="min-h-0 flex-1 overflow-y-auto">
               {visible.length === 0 && (
-                <p className="px-2.5 py-3 text-center text-xs text-white/40">No matches</p>
+                <p className="px-2.5 py-3 text-center text-xs text-fg-3">No matches</p>
               )}
               {visible.map((option, i) => (
                 <button
@@ -362,8 +362,8 @@ export function Select({
                     setOpen(false);
                   }}
                   className={cn(
-                    "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left transition hover:bg-lime-400 hover:text-black",
-                    i === activeIndex && "bg-lime-400 text-black"
+                    "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left transition-colors hover:bg-surface-3",
+                    i === activeIndex && "bg-surface-3"
                   )}
                 >
                   <span className="min-w-0 flex-1 truncate">{option.label}</span>
@@ -373,7 +373,7 @@ export function Select({
             </div>
             {footer && (
               <div
-                className="mt-1 shrink-0 border-t border-white/10 pt-1"
+                className="mt-1 shrink-0 border-t border-line pt-1"
                 onClick={() => setOpen(false)}
               >
                 {footer}
@@ -518,16 +518,16 @@ export function MultiSelect({
             menuKeyDown(event);
           }
         }}
-        className="flex min-h-10 w-full items-center justify-between gap-3 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-left text-sm text-white transition hover:bg-white/10 focus:border-lime-400 focus:outline-none focus:ring-2 focus:ring-lime-400/30 disabled:pointer-events-none disabled:opacity-50"
+        className="flex min-h-9 w-full items-center justify-between gap-3 rounded-control border border-line-2 bg-surface-2 px-3 py-1.5 text-left text-sm text-fg transition-[border-color,box-shadow] hover:border-white/20 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:pointer-events-none disabled:opacity-50"
       >
         {chosen.length === 0 ? (
-          <span className="text-white/40">{placeholder}</span>
+          <span className="text-fg-3">{placeholder}</span>
         ) : (
           <span className="flex min-w-0 flex-wrap gap-1.5 py-0.5">
             {chosen.map((o) => (
               <span
                 key={o.value}
-                className="rounded-md bg-white/10 px-1.5 py-0.5 text-xs leading-5"
+                className="rounded-md bg-surface-3 px-1.5 py-0.5 text-xs leading-5"
               >
                 {o.label}
               </span>
@@ -550,13 +550,13 @@ export function MultiSelect({
               width: rect.width,
               zIndex: 1000,
             }}
-            className="flex max-h-72 flex-col overflow-hidden rounded-lg border border-white/15 bg-[#0c0c0c] p-1 text-sm text-white shadow-2xl"
+            className="flex max-h-72 flex-col overflow-hidden rounded-card border border-line-2 bg-surface-2 p-1 text-sm text-fg shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)]"
             role="listbox"
             aria-multiselectable
           >
             {showSearch && (
               <div className="relative mb-1 shrink-0">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/40" />
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-fg-3" />
                 <input
                   ref={searchRef}
                   value={filter}
@@ -567,13 +567,13 @@ export function MultiSelect({
                   onKeyDown={menuKeyDown}
                   placeholder={searchPlaceholder}
                   autoComplete="off"
-                  className="h-9 w-full rounded-md border border-white/15 bg-white/5 pl-8 pr-2.5 text-sm text-white placeholder:text-white/40 focus:border-lime-400 focus:outline-none"
+                  className="h-8 w-full rounded-md border border-line bg-surface pl-8 pr-2.5 text-sm text-fg placeholder:text-fg-3 focus:border-accent/60 focus:outline-none"
                 />
               </div>
             )}
             <div className="min-h-0 flex-1 overflow-y-auto">
               {visible.length === 0 && (
-                <p className="px-2.5 py-3 text-center text-xs text-white/40">No matches</p>
+                <p className="px-2.5 py-3 text-center text-xs text-fg-3">No matches</p>
               )}
               {visible.map((option, i) => {
                 const checked = selectedSet.has(option.value);
@@ -589,8 +589,8 @@ export function MultiSelect({
                     onMouseEnter={() => setActiveIndex(i)}
                     onClick={() => toggle(option.value)}
                     className={cn(
-                      "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition hover:bg-lime-400 hover:text-black",
-                      i === activeIndex && "bg-lime-400 text-black"
+                      "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors hover:bg-surface-3",
+                      i === activeIndex && "bg-surface-3"
                     )}
                   >
                     <span
@@ -614,7 +614,7 @@ export function MultiSelect({
                   dismiss();
                   onCreate(query);
                 }}
-                className="mt-1 flex w-full shrink-0 items-center gap-2 rounded-md border-t border-white/10 px-2.5 py-2 text-left text-white/70 transition hover:bg-lime-400 hover:text-black"
+                className="mt-1 flex w-full shrink-0 items-center gap-2 rounded-md border-t border-line px-2.5 py-2 text-left text-fg-2 transition-colors hover:bg-surface-3"
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" />
                 <span className="min-w-0 flex-1 truncate">
@@ -623,7 +623,7 @@ export function MultiSelect({
               </button>
             )}
             {hint && (
-              <p className="mt-1 shrink-0 border-t border-white/10 px-2.5 pb-1 pt-1.5 text-[11px] leading-snug text-white/40">
+              <p className="mt-1 shrink-0 border-t border-line px-2.5 pb-1 pt-1.5 text-[11px] leading-snug text-fg-3">
                 {hint}
               </p>
             )}
@@ -635,5 +635,5 @@ export function MultiSelect({
 }
 
 export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
-  return <label className={cn("mb-1.5 block text-sm font-medium text-white/75", className)} {...props} />;
+  return <label className={cn("mb-1.5 block text-[13px] font-medium text-fg-2", className)} {...props} />;
 }

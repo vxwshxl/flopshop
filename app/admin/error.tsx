@@ -26,31 +26,19 @@ export default function AdminError({
   }, [error]);
 
   return (
-    <div className="glass mx-auto max-w-lg rounded-2xl p-6 text-center">
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-400/15 text-amber-500">
-        <AlertTriangle className="h-7 w-7" strokeWidth={2.2} />
-      </div>
-      <h2 className="mt-4 text-lg font-bold text-stone-900 dark:text-white">
-        This page didn&apos;t load
-      </h2>
-      <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
-        Something failed on our end while loading this section. Retrying usually sorts it.
-      </p>
-
+    <div className="mx-auto mt-8 max-w-md rounded-panel border border-line bg-surface p-6 text-center">
+      <AlertTriangle className="mx-auto size-5 text-warn" />
+      <h2 className="mt-3 text-base font-medium text-fg">This page didn&apos;t load</h2>
+      <p className="mt-1 text-sm text-fg-2">Something failed while loading this section. Retrying usually fixes it.</p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         <Button onClick={reset}>
-          <RotateCcw className="h-4 w-4" /> Try again
+          <RotateCcw /> Try again
         </Button>
         <Button variant="outline" onClick={() => window.location.reload()}>
-          <RefreshCw className="h-4 w-4" /> Reload page
+          <RefreshCw /> Reload page
         </Button>
       </div>
-
-      {error.digest && (
-        <p className="mt-4 font-mono text-[11px] text-stone-500 dark:text-stone-500">
-          ref: {error.digest}
-        </p>
-      )}
+      {error.digest && <p className="mt-4 font-mono text-[11px] text-fg-3">ref {error.digest}</p>}
     </div>
   );
 }

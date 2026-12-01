@@ -1,50 +1,24 @@
-import { createClient } from "@/lib/supabase/server";
 import { getSettings } from "@/lib/supabase/queries";
-import { PageHeader } from "@/components/admin/StatCard";
+import { loadOrderFormData } from "@/lib/server/orderForm";
+import { Page, PageHeader } from "@/components/admin/kit";
 import { ManualOrderForm } from "@/components/admin/ManualOrderForm";
-import type { Customer, Product } from "@/lib/types";
-import type { ManualOrderUser } from "@/components/admin/ManualOrderForm";
 
 export const dynamic = "force-dynamic";
 
+/** Full-page version of the order form (the Orders page opens it in a slide-over). */
 export default async function ManualOrderPage() {
-  const supabase = await createClient();
-  const settings = await getSettings();
-  // Walk-in customers and signed-up app users are both payable accounts here —
-  // an app user walking in should be charged their own profile wallet rather
-  // than a duplicate walk-in record created under the same name.
-  const [{ data: products }, { data: customers }, { data: users }, { data: walletRows }] =
-    await Promise.all([
-      supabase.from("products").select("*").eq("is_active", true).order("name"),
-      supabase.from("customers").select("*").order("name"),
-      supabase
-        .from("profiles")
-        .select("id, full_name, email, phone, room_number, hostel_block")
-        .eq("is_active", true)
-        .order("full_name"),
-      supabase.from("wallets").select("customer_id, profile_id, balance"),
-    ]);
-
-  // Keyed by owner id — customer and profile ids are distinct uuids, so one map
-  // serves both kinds of account.
-  const balances: Record<string, number> = {};
-  for (const w of (walletRows as
-    | { customer_id: string | null; profile_id: string | null; balance: number }[]
-    | null) ?? []) {
-    const ownerId = w.customer_id ?? w.profile_id;
-    if (ownerId) balances[ownerId] = Number(w.balance);
-  }
-
+  const [settings, form] = await Promise.all([getSettings(), loadOrderFormData()]);
   return (
-    <div>
-      <PageHeader title="Manual Order" subtitle="Create a walk-in order" />
+    <Page>
+      <PageHeader title="New order" description="Walk-in or phone order" back={{ href: "/admin/orders", label: "Orders" }} />
       <ManualOrderForm
-        products={(products as Product[]) ?? []}
-        customers={(customers as Customer[]) ?? []}
-        users={(users as ManualOrderUser[]) ?? []}
-        balances={balances}
+        products={form.products}
+        customers={form.customers}
+        users={form.users}
+        balances={form.balances}
+        dues={form.dues}
         settings={settings}
       />
-    </div>
+    </Page>
   );
 }

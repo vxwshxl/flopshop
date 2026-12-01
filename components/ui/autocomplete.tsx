@@ -91,7 +91,7 @@ export function Autocomplete<T>({
         className={inputClassName}
       />
       {show && (
-        <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-black/15 bg-white text-black shadow-xl dark:border-white/15 dark:bg-stone-900 dark:text-white">
+        <div className="absolute z-30 mt-1 w-full overflow-hidden rounded-card border border-line-2 bg-surface-2 p-1 text-fg shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)]">
           {items.map((item, i) => (
             <button
               type="button"
@@ -100,14 +100,12 @@ export function Autocomplete<T>({
               onClick={() => pick(item)}
               onMouseEnter={() => setActive(i)}
               className={cn(
-                "flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition",
-                i === active
-                  ? "bg-yellow-400 text-black"
-                  : "text-stone-700 hover:bg-yellow-400 hover:text-black dark:text-stone-200 dark:hover:text-black"
+                "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors",
+                i === active ? "bg-surface-3 text-fg" : "text-fg hover:bg-surface-3"
               )}
             >
               <span className="truncate">{getLabel(item)}</span>
-              {renderRight && <span className="shrink-0 text-xs opacity-70">{renderRight(item)}</span>}
+              {renderRight && <span className="shrink-0 text-xs text-fg-3">{renderRight(item)}</span>}
             </button>
           ))}
         </div>

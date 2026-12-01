@@ -1,24 +1,22 @@
 import Link from "next/link";
-import { ShoppingBag, IndianRupee, Package, AlertTriangle, Clock, Truck, Users } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/paginate";
-import { getSettings } from "@/lib/supabase/queries";
-import { StatCard, AdminCard } from "@/components/admin/StatCard";
+import { getCurrentSeason, getSettings } from "@/lib/supabase/queries";
+import { loadCashBook } from "@/lib/server/cashbook";
+import { Page, PageHeader, Panel, Stat, StatGrid, Leader, Receipt, ReceiptRule, Amount, EmptyState } from "@/components/admin/kit";
 import { RevenueChart } from "@/components/admin/DashboardCharts";
 import { CategoryPie } from "@/components/admin/CategoryPie";
 import { DashboardRangeSelect } from "@/components/admin/DashboardRangeSelect";
 import { DASHBOARD_RANGES, type DashboardRange } from "@/lib/constants/dashboard";
 import { OrderStatusBadge } from "@/components/store/OrderStatusBadge";
-import { formatCurrency, getISTTimeBounds, toISTDate } from "@/lib/utils/formatters";
+import { formatCurrency, formatDate, formatTime, getISTTimeBounds, toISTDate, istDateString } from "@/lib/utils/formatters";
 import { rootCategoryId } from "@/lib/utils/categories";
-import type { OrderStatus } from "@/lib/types";
+import type { OrderStatus, OrderType } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-/** Only what the stat cards, the revenue series and the category pie actually
- *  read. The recent-orders table pulls its own ten rows below — carrying
- *  order_number/customer_name on all ~1200 aggregate rows to render ten of them
- *  was a third of this query's payload. */
+/** Only what the figures, the revenue series and the category list read. */
 interface DashOrder {
   status: string;
   total_amount: number;
@@ -32,47 +30,32 @@ interface RecentOrder {
   id: string;
   order_number: string;
   customer_name: string;
-  order_type: "pickup" | "delivery";
-  status: string;
+  order_type: OrderType;
+  status: OrderStatus;
   total_amount: number;
+  created_at: string;
+  payment_status: string;
 }
 
-/** Stock fields plus what the low-stock list links to. */
-interface DashProduct {
-  id: string;
-  name: string;
-  current_stock: number;
-  minimum_stock: number;
-}
-
-interface DashCategory {
-  id: string;
-  name: string;
-  icon: string | null;
-  parent_id: string | null;
-}
-
-export default async function AdminDashboard({
-  searchParams,
-}: {
-  searchParams: Promise<{ range?: string }>;
-}) {
+export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const supabase = await createClient();
-  const sp = await searchParams;
-  const rangeKey = sp.range ?? "";
-  const range: DashboardRange = rangeKey in DASHBOARD_RANGES ? (rangeKey as DashboardRange) : "all";
+  const [sp, settings, season] = await Promise.all([searchParams, getSettings(), getCurrentSeason()]);
+  const fallback: DashboardRange = season ? "season" : "month";
+  const asked = sp.range ?? "";
+  const range: DashboardRange =
+    asked in DASHBOARD_RANGES && (asked !== "season" || season) ? (asked as DashboardRange) : fallback;
   const { label: rangeLabel, days: rangeDays, offsetDays } = DASHBOARD_RANGES[range];
 
-  const { since, until: now } = getISTTimeBounds(rangeDays, offsetDays ?? 0);
+  const bounds =
+    range === "season" && season
+      ? { since: new Date(season.started_at), until: new Date() }
+      : getISTTimeBounds(rangeDays, offsetDays ?? 0);
+  const sinceISO = bounds.since.toISOString();
+  const untilISO = bounds.until.toISOString();
+  const currency = settings.currency_symbol ?? "₹";
 
-  const sinceISO = since.toISOString();
-  const nowISO = now.toISOString();
-
-  const [settings, orders, { data: recentRaw }, { data: products }, { data: categories }, { data: profiles }] =
+  const [orders, { data: recentRaw }, { data: products }, { data: categories }, { data: owing }, { data: debts }, book] =
     await Promise.all([
-      getSettings(),
-      // Every order in the range, not the first 1000 of them. `id` is the
-      // tiebreaker that keeps the paging stable across same-timestamp orders.
       fetchAllRows<DashOrder>((from, to) =>
         supabase
           .from("orders")
@@ -80,271 +63,305 @@ export default async function AdminDashboard({
             "status, total_amount, created_at, delivery_person_earning, admin_delivery_earning, order_items(total_price, product:products(category_id))"
           )
           .gte("created_at", sinceISO)
-          .lt("created_at", nowISO)
+          .lt("created_at", untilISO)
           .order("created_at", { ascending: false })
           .order("id", { ascending: false })
           .range(from, to)
       ),
       supabase
         .from("orders")
-        .select("id, order_number, customer_name, order_type, status, total_amount")
-        .gte("created_at", sinceISO)
-        .lt("created_at", nowISO)
+        .select("id, order_number, customer_name, order_type, status, total_amount, created_at, payment_status")
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
-        .limit(10),
+        .limit(8),
       supabase.from("products").select("id, name, current_stock, minimum_stock").eq("is_active", true),
-      supabase.from("categories").select("id, name, icon, parent_id"),
-      supabase.from("profiles").select("id, is_active"),
+      supabase.from("categories").select("id, name, parent_id"),
+      // Money still owed on orders — independent of the range.
+      supabase
+        .from("orders")
+        .select("total_amount, amount_paid")
+        .neq("status", "cancelled")
+        .in("payment_status", ["pending", "partial"]),
+      supabase.from("wallets").select("balance").lt("balance", 0),
+      season ? loadCashBook(season.started_at) : Promise.resolve(null),
     ]);
 
-  const currency = settings.currency_symbol;
-  const recent = (recentRaw as RecentOrder[] | null) ?? [];
-  const productList = (products as DashProduct[] | null) ?? [];
-  const cats = (categories as DashCategory[] | null) ?? [];
-  const catName = new Map(cats.map((c) => [c.id, `${c.icon} ${c.name}`]));
+  const productList = (products as { id: string; name: string; current_stock: number; minimum_stock: number }[] | null) ?? [];
+  const cats = (categories as { id: string; name: string; parent_id: string | null }[] | null) ?? [];
+  const catName = new Map(cats.map((c) => [c.id, c.name]));
   const parentById = new Map(cats.map((c) => [c.id, c.parent_id]));
+  const recent = (recentRaw as RecentOrder[] | null) ?? [];
 
-  const notCancelled = (o: DashOrder) => o.status !== "cancelled";
-
-  // All stats below are scoped to the selected range.
-  const rangeOrders = orders.filter(notCancelled);
-  const rangeRevenue = rangeOrders.reduce((s, o) => s + Number(o.total_amount), 0);
-  const aov = rangeOrders.length ? rangeRevenue / rangeOrders.length : 0;
-  const profileList = (profiles as { id: string; is_active: boolean }[]) ?? [];
-  const totalUsers = profileList.length;
-  const activeUsers = profileList.filter((p) => p.is_active).length;
-  const lowStock = productList.filter((p) => p.current_stock <= p.minimum_stock);
-  const pendingCount = orders.filter((o) => o.status === "pending").length;
-  const activeDeliveries = orders.filter((o) => o.status === "out_for_delivery").length;
-  const deliveryEarnings = rangeOrders.reduce(
-    (acc, o) => {
-      acc.person += Number(o.delivery_person_earning);
-      acc.admin += Number(o.admin_delivery_earning);
-      return acc;
-    },
-    { person: 0, admin: 0 }
+  const live = orders.filter((o) => o.status !== "cancelled");
+  const revenue = live.reduce((s, o) => s + Number(o.total_amount), 0);
+  const aov = live.length ? revenue / live.length : 0;
+  const pending = orders.filter((o) => o.status === "pending").length;
+  const outForDelivery = orders.filter((o) => o.status === "out_for_delivery").length;
+  const lowStock = productList
+    .filter((p) => p.current_stock <= p.minimum_stock)
+    .sort((a, b) => a.current_stock - b.current_stock);
+  const dues = ((owing as { total_amount: number; amount_paid: number | null }[] | null) ?? []).reduce(
+    (s, o) => s + Math.max(Number(o.total_amount) - Number(o.amount_paid ?? 0), 0),
+    0
+  );
+  const walletDebt = ((debts as { balance: number }[] | null) ?? []).reduce((s, w) => s - Number(w.balance), 0);
+  const delivery = live.reduce(
+    (acc, o) => ({ person: acc.person + Number(o.delivery_person_earning), shop: acc.shop + Number(o.admin_delivery_earning) }),
+    { person: 0, shop: 0 }
   );
 
-  // Revenue series across the range — daily buckets for short ranges, monthly
-  // for long ones so the chart stays readable.
-  const days: { date: string; revenue: number; orders: number }[] = [];
-
-  // Converting an order's timestamp to IST goes through Intl + a re-parse, so
-  // do it exactly once per order here. The buckets below then look up by key
-  // instead of re-scanning (and re-converting) every order for every bucket.
-  const orderDates = rangeOrders.map((o) => ({ ist: toISTDate(o.created_at), amount: Number(o.total_amount) }));
-
-  let chartSince = since;
+  // ── Revenue series: days for short ranges, months for long ones ──────────
+  const points = live.map((o) => ({ ist: toISTDate(o.created_at), amount: Number(o.total_amount) }));
+  let chartStart = bounds.since;
   if (range === "all") {
-    if (orderDates.length > 0) {
-      // Get oldest date in IST to cleanly reset to midnight
-      const oldestIST = new Date(orderDates[orderDates.length - 1].ist);
-      oldestIST.setHours(0, 0, 0, 0);
-      oldestIST.setDate(oldestIST.getDate() - 1);
-      // Convert back to UTC date object to match how 'since' is structured
-      chartSince = new Date(Date.UTC(oldestIST.getFullYear(), oldestIST.getMonth(), oldestIST.getDate()) - 5.5 * 60 * 60 * 1000);
-    } else {
-      chartSince = new Date(now);
-    }
+    if (points.length) {
+      const oldest = new Date(points[points.length - 1].ist);
+      oldest.setHours(0, 0, 0, 0);
+      chartStart = new Date(Date.UTC(oldest.getFullYear(), oldest.getMonth(), oldest.getDate()) - 5.5 * 3600 * 1000);
+    } else chartStart = new Date();
   }
-
-  const actualDays = Math.max(1, Math.ceil((now.getTime() - chartSince.getTime()) / (1000 * 60 * 60 * 24)));
-
-  // One pass over the orders to fill the buckets, then one pass over the
-  // buckets to emit the series.
+  const spanDays = Math.max(1, Math.ceil((bounds.until.getTime() - chartStart.getTime()) / 86_400_000));
   const bucket = new Map<string, { revenue: number; orders: number }>();
-  const addToBucket = (key: string, amount: number) => {
-    const b = bucket.get(key);
-    if (b) {
-      b.revenue += amount;
-      b.orders += 1;
-    } else {
-      bucket.set(key, { revenue: amount, orders: 1 });
-    }
+  const add = (k: string, amount: number) => {
+    const b = bucket.get(k) ?? { revenue: 0, orders: 0 };
+    b.revenue += amount;
+    b.orders += 1;
+    bucket.set(k, b);
   };
-  const emit = (date: string, key: string) =>
-    days.push({ date, orders: 0, revenue: 0, ...bucket.get(key) });
-
-  if (actualDays > 31) {
-    const monthKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`;
-    for (const o of orderDates) addToBucket(monthKey(o.ist), o.amount);
-
-    const cursor = toISTDate(chartSince);
-    cursor.setDate(1);
-    const end = toISTDate(now);
+  const series: { date: string; revenue: number; orders: number }[] = [];
+  if (spanDays > 62) {
+    const mk = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`;
+    points.forEach((p) => add(mk(p.ist), p.amount));
+    const c = toISTDate(chartStart);
+    c.setDate(1);
+    const end = toISTDate(bounds.until);
     end.setDate(1);
-    while (cursor <= end) {
-      emit(cursor.toLocaleDateString("en-IN", { month: "short", year: "2-digit" }), monthKey(cursor));
-      cursor.setMonth(cursor.getMonth() + 1);
-    }
+    for (; c <= end; c.setMonth(c.getMonth() + 1))
+      series.push({ date: c.toLocaleDateString("en-IN", { month: "short", year: "2-digit" }), revenue: 0, orders: 0, ...bucket.get(mk(c)) });
   } else {
-    for (const o of orderDates) addToBucket(o.ist.toDateString(), o.amount);
-
-    // If it's exact end of day, now might be 00:00:00 of the next day.
-    // If we include it in the loop with <= toISTDate(now), we might render an empty next day.
-    // So we loop up to until - 1ms.
-    const endBound = toISTDate(new Date(now.getTime() - 1));
-    for (const d = toISTDate(chartSince); d <= endBound; d.setDate(d.getDate() + 1)) {
-      emit(d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" }), d.toDateString());
-    }
+    points.forEach((p) => add(p.ist.toDateString(), p.amount));
+    const end = toISTDate(new Date(bounds.until.getTime() - 1));
+    for (const d = toISTDate(chartStart); d <= end; d.setDate(d.getDate() + 1))
+      series.push({ date: d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" }), revenue: 0, orders: 0, ...bucket.get(d.toDateString()) });
   }
 
-  // Category breakdown. Sub-categories roll up into their parent — the glance
-  // view wants "Snacks", not Snacks split four ways across Chips/Bread/Sweets.
-  // Reports has a Detailed toggle for the finer view.
+  // ── Sales by top-level category ──────────────────────────────────────────
   const catTotals = new Map<string, number>();
-  rangeOrders.forEach((o) =>
+  live.forEach((o) =>
     o.order_items?.forEach((it) => {
       const own = it.product?.category_id;
-      const id = own ? rootCategoryId(own, parentById) : "uncategorized";
+      const id = own ? rootCategoryId(own, parentById) : "none";
       catTotals.set(id, (catTotals.get(id) ?? 0) + Number(it.total_price));
     })
   );
-  const pieData = Array.from(catTotals.entries())
-    .map(([id, value]) => ({ name: catName.get(id) ?? "Other", value }))
+  const byCategory = [...catTotals.entries()]
+    .map(([id, value]) => ({ name: catName.get(id) ?? "Uncategorised", value }))
     .sort((a, b) => b.value - a.value);
 
+  const today = istDateString();
+
   return (
-    <div>
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold text-stone-950 dark:text-white">Dashboard</h1>
-        <DashboardRangeSelect value={range} />
-      </div>
+    <Page>
+      <PageHeader
+        title="Dashboard"
+        description={
+          range === "season" && season
+            ? `${season.name}, since ${formatDate(season.started_at)}`
+            : range === "today" || range === "yesterday"
+              ? formatDate(bounds.since)
+              : range === "all"
+                ? "Everything since the shop opened"
+                : `${formatDate(bounds.since)} to today`
+        }
+        actions={<DashboardRangeSelect value={range} hasSeason={!!season} fallback={fallback} />}
+      />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <StatCard label="Orders" value={rangeOrders.length} icon={<ShoppingBag className="h-4 w-4" />} />
-        <StatCard label="Revenue" value={formatCurrency(rangeRevenue, currency)} icon={<IndianRupee className="h-4 w-4" />} />
-        <StatCard label="Active Products" value={productList.length} icon={<Package className="h-4 w-4" />} />
-        <StatCard label="Low Stock" value={lowStock.length} icon={<AlertTriangle className="h-4 w-4" />} hint={lowStock.length ? "Needs restock" : "All good"} />
-        <StatCard label="Pending Orders" value={pendingCount} icon={<Clock className="h-4 w-4" />} />
-        <StatCard label="Out for Delivery" value={activeDeliveries} icon={<Truck className="h-4 w-4" />} />
-      </div>
-
-      {/* Users tracking card */}
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <div className="stat-card glass rounded-2xl p-5 lg:col-span-1">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-sm text-white/50">Users</p>
-              <p className="stat-value-lg mt-1 font-extrabold text-white">{totalUsers}</p>
-            </div>
-            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/5 text-white/70">
-              <Users className="h-5 w-5" />
-            </div>
-            <div className="min-w-0 text-right">
-              <p className="text-sm text-white/50">Active</p>
-              <p className="stat-value-lg mt-1 font-extrabold text-white">{activeUsers}</p>
-            </div>
-          </div>
-          <div className="mt-4 border-t border-white/10 pt-3 text-center text-sm text-white/40">
-            Registered Profiles
-          </div>
-        </div>
-
-        <StatCard
-          className="lg:col-span-1"
-          label="Avg Order Value"
-          value={formatCurrency(aov, currency)}
-          hint={rangeLabel.toLowerCase()}
-          icon={<ShoppingBag className="h-4 w-4" />}
+      <StatGrid cols={4}>
+        <Stat label="Revenue" value={formatCurrency(Math.round(revenue), currency)} hint={`${live.length} orders`} emphasis />
+        <Stat label="Average order" value={formatCurrency(Math.round(aov), currency)} hint={rangeLabel} />
+        <Stat
+          label="To collect"
+          value={formatCurrency(Math.round(dues), currency)}
+          hint={walletDebt > 0 ? `+ ${formatCurrency(Math.round(walletDebt), currency)} wallet debt` : "Unpaid and part-paid orders"}
+          tone={dues > 0 ? "warn" : undefined}
+          href="/admin/orders?pay=unsettled"
         />
-        <StatCard
-          className="lg:col-span-1"
-          label="Inactive Users"
-          value={totalUsers - activeUsers}
-          hint="deactivated accounts"
-          icon={<Users className="h-4 w-4" />}
+        <Stat
+          label="Low stock"
+          value={lowStock.length}
+          hint={`of ${productList.length} active products`}
+          tone={lowStock.length ? "danger" : undefined}
+          href="/admin/products?stock=low"
         />
+      </StatGrid>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Panel
+          title="Revenue"
+          description={`${formatCurrency(Math.round(revenue), currency)} across ${live.length} orders`}
+          actions={
+            pending + outForDelivery > 0 ? (
+              <span className="text-[13px] text-fg-2">
+                {pending > 0 && <span className="text-warn">{pending} pending</span>}
+                {pending > 0 && outForDelivery > 0 && " · "}
+                {outForDelivery > 0 && `${outForDelivery} out for delivery`}
+              </span>
+            ) : undefined
+          }
+        >
+          {live.length ? (
+            <RevenueChart data={series} currency={currency} />
+          ) : (
+            <EmptyState title="No sales in this range" description="Pick a longer range to see the trend" />
+          )}
+        </Panel>
+
+        <Panel
+          title="Money on hand"
+          description={season ? `Since ${season.name} began` : undefined}
+          actions={
+            <Link href="/admin/cashbook" className="focus-ring inline-flex items-center gap-1 rounded text-[13px] text-fg-3 hover:text-fg">
+              Cash book <ArrowUpRight className="size-3.5" />
+            </Link>
+          }
+        >
+          {book ? (
+            <Receipt>
+              <Leader label="Cash in drawer" value={<Amount value={book.summary.balance.cash} currency={currency} />} />
+              <Leader label="UPI and bank" value={<Amount value={book.summary.balance.upi} currency={currency} />} />
+              <ReceiptRule />
+              <Leader strong label="Together" value={<Amount value={book.summary.balance.cash + book.summary.balance.upi} currency={currency} className="text-accent" />} />
+              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-4 text-[13px]">
+                <div>
+                  <p className="text-fg-3">In this season</p>
+                  <Amount value={book.summary.totalIn.cash + book.summary.totalIn.upi} currency={currency} className="text-fg" />
+                </div>
+                <div>
+                  <p className="text-fg-3">Out this season</p>
+                  <Amount value={book.summary.totalOut.cash + book.summary.totalOut.upi} currency={currency} className="text-fg" />
+                </div>
+              </div>
+              {book.summary.untagged.count > 0 && (
+                <p className="mt-2 text-xs text-warn">
+                  {book.summary.untagged.count} {book.summary.untagged.count === 1 ? "entry needs" : "entries need"} a cash or UPI tag
+                </p>
+              )}
+            </Receipt>
+          ) : (
+            <EmptyState
+              className="py-6"
+              title="Not tracking cash yet"
+              description="Start a season in Settings with the cash and UPI you hold, and this shows what should be in the drawer and the account"
+              action={
+                <Link href="/admin/settings#season" className="focus-ring rounded text-[13px] text-accent hover:underline">
+                  Start a season
+                </Link>
+              }
+            />
+          )}
+        </Panel>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <AdminCard title={`Revenue · ${rangeLabel}`} className="lg:col-span-2">
-          <RevenueChart data={days} currency={currency} />
-        </AdminCard>
-        <AdminCard title="Sales by Category">
-          <CategoryPie data={pieData} currency={currency} />
-        </AdminCard>
-      </div>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <AdminCard
-          title="Recent Orders"
-          className="lg:col-span-2"
-          action={
-            <Link href="/admin/orders" className="text-xs font-semibold text-lime-700 hover:underline dark:text-lime-300">
-              View all
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Panel
+          title="Latest orders"
+          flush
+          actions={
+            <Link href="/admin/orders" className="focus-ring inline-flex items-center gap-1 rounded text-[13px] text-fg-3 hover:text-fg">
+              All orders <ArrowUpRight className="size-3.5" />
             </Link>
           }
         >
           {recent.length === 0 ? (
-            <p className="py-8 text-center text-sm text-stone-500 dark:text-stone-500">No recent orders.</p>
+            <EmptyState title="No orders yet" />
           ) : (
-            <div className="-mx-1 overflow-x-auto px-1">
-              <table className="w-full min-w-[34rem] text-sm">
-                <thead>
-                  <tr className="whitespace-nowrap text-left text-xs text-stone-500 dark:text-stone-500">
-                    <th className="pb-2">Order</th>
-                    <th className="pb-2">Customer</th>
-                    <th className="pb-2">Type</th>
-                    <th className="pb-2">Total</th>
-                    <th className="pb-2">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="text-stone-700 dark:text-stone-300">
-                  {recent.map((o) => (
-                    <tr key={o.id} className="border-t border-black/10 dark:border-white/10">
-                      <td className="py-2">
-                        <Link href={`/admin/orders/${o.id}`} className="font-semibold text-lime-700 hover:underline dark:text-lime-300">
-                          {o.order_number}
-                        </Link>
-                      </td>
-                      <td className="py-2 pr-3">{o.customer_name}</td>
-                      <td className="py-2 pr-3 capitalize">{o.order_type}</td>
-                      <td className="num py-2 pr-3">{formatCurrency(o.total_amount, currency)}</td>
-                      <td className="py-2">
-                        <OrderStatusBadge status={o.status as OrderStatus} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="mt-1 divide-y divide-line border-t border-line">
+              {recent.map((o) => (
+                <li key={o.id}>
+                  <Link
+                    href={`/admin/orders/${o.id}`}
+                    className="focus-ring grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 transition-colors hover:bg-surface-2 sm:grid-cols-[7.5rem_minmax(0,1fr)_7rem_6rem_6rem] sm:px-5"
+                  >
+                    <span className="font-mono text-[13px] text-fg-2">
+                      {istDateString(o.created_at) === today ? formatTime(o.created_at) : new Date(o.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}
+                      <span className="ml-2 text-fg-3 sm:hidden">{o.order_number}</span>
+                    </span>
+                    <span className="order-3 min-w-0 truncate text-sm text-fg sm:order-none">
+                      {o.customer_name}
+                      <span className="ml-2 hidden text-xs text-fg-3 sm:inline">{o.order_number}</span>
+                    </span>
+                    <span className="order-4 sm:order-none">
+                      <OrderStatusBadge status={o.status} type={o.order_type} />
+                    </span>
+                    <span className="hidden text-xs sm:block">
+                      {o.payment_status === "paid" ? <span className="text-fg-3">Paid</span> : <span className="text-warn">{o.payment_status === "partial" ? "Part paid" : "Unpaid"}</span>}
+                    </span>
+                    <span className="text-right text-sm">
+                      <Amount value={Number(o.total_amount)} currency={currency} />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           )}
-        </AdminCard>
+        </Panel>
 
-        <div className="space-y-4">
-          <AdminCard title="Low Stock Alerts">
-            {lowStock.length === 0 ? (
-              <p className="py-6 text-center text-sm text-stone-500 dark:text-stone-500">Everything is stocked.</p>
-            ) : (
-              <ul className="space-y-2">
-                {lowStock.slice(0, 6).map((p) => (
-                  <li key={p.id} className="num-row text-sm">
-                    <Link href={`/admin/products/${p.id}`} className="text-stone-700 hover:text-stone-950 dark:text-stone-300 dark:hover:text-white">
-                      {p.name}
-                    </Link>
-                    <span className="font-semibold text-red-400">{p.current_stock} left</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </AdminCard>
-
-          <AdminCard title={`Delivery Earnings · ${rangeLabel}`}>
-            <div className="space-y-1.5 text-sm">
-              <div className="num-row text-stone-600 dark:text-stone-400">
-                <span>Delivery persons</span>
-                <span className="text-stone-950 dark:text-white">{formatCurrency(deliveryEarnings.person, currency)}</span>
-              </div>
-              <div className="num-row text-stone-600 dark:text-stone-400">
-                <span>Shop (admin share)</span>
-                <span className="text-stone-950 dark:text-white">{formatCurrency(deliveryEarnings.admin, currency)}</span>
-              </div>
-            </div>
-          </AdminCard>
-        </div>
+        <Panel title="Sales by category" description={rangeLabel}>
+          <CategoryPie data={byCategory} currency={currency} />
+        </Panel>
       </div>
-    </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel
+          title="Running low"
+          description={lowStock.length ? "At or below each product's minimum" : undefined}
+          actions={
+            lowStock.length > 0 ? (
+              <Link href="/admin/purchases/new" className="focus-ring inline-flex items-center gap-1 rounded text-[13px] text-fg-3 hover:text-fg">
+                Restock <ArrowUpRight className="size-3.5" />
+              </Link>
+            ) : undefined
+          }
+        >
+          {lowStock.length === 0 ? (
+            <p className="py-4 text-[13px] text-fg-3">Everything is above its minimum</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {lowStock.slice(0, 8).map((p) => (
+                <li key={p.id} className="leader text-sm">
+                  <Link href={`/admin/products/${p.id}`} className="leader-label text-fg-2 hover:text-fg">
+                    {p.name}
+                  </Link>
+                  <span className={`leader-value ${p.current_stock <= 0 ? "text-danger" : "text-warn"}`}>
+                    {p.current_stock} left
+                  </span>
+                </li>
+              ))}
+              {lowStock.length > 8 && (
+                <li className="pt-1 text-xs text-fg-3">
+                  <Link href="/admin/products?stock=low" className="hover:text-fg">
+                    {lowStock.length - 8} more
+                  </Link>
+                </li>
+              )}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel title="Delivery earnings" description={rangeLabel}>
+          <Receipt>
+            <Leader label="Paid to delivery partners" value={<Amount value={delivery.person} currency={currency} />} />
+            <Leader
+              label="Kept by the shop"
+              value={<Amount value={delivery.shop} currency={currency} />}
+              tone={delivery.shop < 0 ? "danger" : undefined}
+            />
+            {delivery.shop < 0 && (
+              <p className="text-xs text-fg-3">Negative while free delivery runs: the shop still pays the partner&apos;s share</p>
+            )}
+          </Receipt>
+        </Panel>
+      </div>
+    </Page>
   );
 }

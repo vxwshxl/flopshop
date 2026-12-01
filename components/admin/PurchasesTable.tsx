@@ -2,95 +2,63 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Pencil, Trash2, ArrowUpDown } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
-import { Pagination, usePagination } from "@/components/ui/pagination";
-import { usePersistentState } from "@/lib/hooks/usePersistentState";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Input, Select } from "@/components/ui/input";
 import { Autocomplete } from "@/components/ui/autocomplete";
 import { Modal } from "@/components/ui/modal";
 import { DatePicker } from "@/components/ui/date-picker";
-import { TableScroll, tableCardClass } from "@/components/admin/TableShell";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Amount, Field } from "@/components/admin/kit";
+import { DataTable, Segmented, type Column } from "@/components/admin/DataTable";
+import { byDate, byNum, byText } from "@/lib/hooks/useTableControls";
 import { formatCurrency, formatDate } from "@/lib/utils/formatters";
-import { deletePurchaseAction, updatePurchaseAction } from "@/app/admin/purchases/actions";
+import { deletePurchaseAction, updatePurchaseAction, setBatchPaymentAction } from "@/app/admin/purchases/actions";
+import { tagMethodAction } from "@/app/admin/cashbook/actions";
 import { createSupplierAction } from "@/app/admin/suppliers/actions";
-import type { Purchase, Supplier } from "@/lib/types";
+import type { Purchase, PurchaseBatch, Supplier } from "@/lib/types";
 
-type SortKey = "purchase_date" | "product_name" | "total_cost";
-type SortDir = "asc" | "desc";
+export type PurchaseRow = Purchase & { batch: Pick<PurchaseBatch, "id" | "method" | "paid_cash"> | null };
 
-const inputDark = "border-[#333] bg-[#0a0a0a] text-white";
+type Paid = "cash" | "upi" | "split" | null;
+const paidBy = (p: PurchaseRow): Paid => p.batch?.method ?? p.payment_method ?? null;
 
 export function PurchasesTable({
   purchases,
   suppliers,
   currency,
+  batchFilter,
 }: {
-  purchases: Purchase[];
+  purchases: PurchaseRow[];
   suppliers: Supplier[];
   currency: string;
+  batchFilter: string | null;
 }) {
   const router = useRouter();
-  const [query, setQuery] = usePersistentState("admin:purchases:query", "");
-  const [from, setFrom] = usePersistentState("admin:purchases:from", "");
-  const [to, setTo] = usePersistentState("admin:purchases:to", "");
-  const [sortKey, setSortKey] = usePersistentState<SortKey>("admin:purchases:sortKey", "purchase_date");
-  const [sortDir, setSortDir] = usePersistentState<SortDir>("admin:purchases:sortDir", "desc");
-  const [editing, setEditing] = useState<Purchase | null>(null);
-  const [deleting, setDeleting] = useState<Purchase | null>(null);
+  const [method, setMethod] = useState<"all" | "cash" | "upi" | "split" | "untagged">("all");
+  const [editing, setEditing] = useState<PurchaseRow | null>(null);
+  const [deleting, setDeleting] = useState<PurchaseRow | null>(null);
   const [busy, setBusy] = useState(false);
+  const [onlyBatch, setOnlyBatch] = useState(batchFilter);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const rows = purchases.filter((p) => {
-      const haystack = [
-        p.product_name,
-        p.supplier ?? "",
-        p.quantity,
-        p.unit_price,
-        p.total_cost,
-        formatDate(p.purchase_date),
-        (p.purchase_date ?? "").slice(0, 10),
-      ]
-        .join(" ")
-        .toLowerCase();
-      const matchQ = !q || haystack.includes(q);
-      const day = (p.purchase_date ?? "").slice(0, 10);
-      const matchFrom = !from || day >= from;
-      const matchTo = !to || day <= to;
-      return matchQ && matchFrom && matchTo;
-    });
-    const dir = sortDir === "asc" ? 1 : -1;
-    return [...rows].sort((a, b) => {
-      let av: string | number = "";
-      let bv: string | number = "";
-      if (sortKey === "product_name") {
-        av = a.product_name.toLowerCase();
-        bv = b.product_name.toLowerCase();
-      } else if (sortKey === "total_cost") {
-        av = Number(a.total_cost);
-        bv = Number(b.total_cost);
-      } else {
-        av = `${a.purchase_date ?? ""} ${a.created_at ?? ""}`;
-        bv = `${b.purchase_date ?? ""} ${b.created_at ?? ""}`;
-      }
-      return av < bv ? -dir : av > bv ? dir : 0;
-    });
-  }, [purchases, query, from, to, sortKey, sortDir]);
-
-  const { page, setPage, perPage, setPerPage, total, totalPages, pageItems } = usePagination(
-    filtered,
-    20,
-    "admin:purchases:pg"
+  const rows = useMemo(
+    () =>
+      purchases.filter((p) => {
+        if (onlyBatch && p.batch_id !== onlyBatch) return false;
+        const m = paidBy(p);
+        return method === "all" || (method === "untagged" ? !m : m === method);
+      }),
+    [purchases, method, onlyBatch]
   );
+  const untagged = useMemo(() => purchases.filter((p) => !paidBy(p)).length, [purchases]);
 
-  function toggleSort(key: SortKey) {
-    if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-    else {
-      setSortKey(key);
-      setSortDir(key === "product_name" ? "asc" : "desc");
-    }
+  async function setPaid(p: PurchaseRow, m: "cash" | "upi") {
+    const res = p.batch ? await setBatchPaymentAction(p.batch.id, m) : await tagMethodAction("purchase", p.id, m);
+    if (!res.ok) return toast.error(("error" in res && res.error) || "Failed");
+    toast.success(p.batch ? "Payment updated for the whole trip" : `Tagged as ${m === "cash" ? "cash" : "UPI"}`);
+    router.refresh();
   }
 
   async function confirmDelete() {
@@ -98,94 +66,147 @@ export function PurchasesTable({
     setBusy(true);
     const res = await deletePurchaseAction(deleting.id);
     setBusy(false);
-    if (!res.ok) return toast.error(res.error ?? "Failed to delete.");
+    if (!res.ok) return toast.error(res.error ?? "Failed to delete");
     toast.success("Purchase deleted");
     setDeleting(null);
     router.refresh();
   }
 
-  const sortTh = (k: SortKey, label: string) => (
-    <th className="p-3">
-      <button onClick={() => toggleSort(k)} className="inline-flex items-center gap-1 hover:text-white">
-        {label}
-        <ArrowUpDown className={`h-3 w-3 ${sortKey === k ? "text-lime-400" : "opacity-40"}`} />
-      </button>
-    </th>
-  );
+  const columns: Column<PurchaseRow>[] = [
+    {
+      key: "date",
+      header: "Date",
+      sort: byDate((p) => `${p.purchase_date} ${p.created_at}`),
+      defaultDir: "desc",
+      mobile: "meta",
+      className: "w-32",
+      cell: (p) => <span className="whitespace-nowrap text-fg-2">{formatDate(p.purchase_date)}</span>,
+    },
+    {
+      key: "product",
+      header: "Product",
+      sort: byText((p) => p.product_name),
+      mobile: "title",
+      cell: (p) => (
+        <div className="min-w-0 max-w-[20rem]">
+          <p className="truncate text-fg">{p.product_name}</p>
+          {p.notes && <p className="truncate text-xs text-fg-3">{p.notes}</p>}
+        </div>
+      ),
+    },
+    {
+      key: "supplier",
+      header: "Supplier",
+      sort: byText((p) => p.supplier ?? ""),
+      hideBelow: "lg",
+      mobile: "meta",
+      cell: (p) => <span className="text-fg-2">{p.supplier ?? "—"}</span>,
+    },
+    {
+      key: "qty",
+      header: "Qty",
+      align: "right",
+      sort: byNum((p) => p.quantity),
+      mobile: "meta",
+      mobileLabel: "Qty",
+      cell: (p) => <span className="font-mono text-fg-2">{p.quantity}</span>,
+    },
+    {
+      key: "unit",
+      header: "Unit cost",
+      align: "right",
+      hideBelow: "xl",
+      mobile: false,
+      cell: (p) => <Amount value={Number(p.unit_price)} currency={currency} className="text-fg-2" />,
+    },
+    {
+      key: "total",
+      header: "Total",
+      align: "right",
+      sort: byNum((p) => p.total_cost),
+      defaultDir: "desc",
+      mobile: "value",
+      cell: (p) => <Amount value={Number(p.total_cost)} currency={currency} />,
+    },
+    {
+      key: "paid",
+      header: "Paid by",
+      interactive: true,
+      mobile: "badge",
+      cell: (p) => {
+        const m = paidBy(p);
+        if (m === "split") return <Badge tone="neutral">Cash + UPI</Badge>;
+        return (
+          <Select
+            value={m ?? ""}
+            onChange={(e) => setPaid(p, e.target.value as "cash" | "upi")}
+            className={`w-28 ${m ? "" : "[&>button]:border-warn/50 [&>button]:text-warn"}`}
+          >
+            {!m && <option value="">Not tagged</option>}
+            <option value="cash">Cash</option>
+            <option value="upi">UPI</option>
+          </Select>
+        );
+      },
+    },
+    {
+      key: "actions",
+      header: <span className="sr-only">Actions</span>,
+      align: "right",
+      interactive: true,
+      mobile: "actions",
+      className: "w-[1%] whitespace-nowrap",
+      cell: (p) => (
+        <span className="inline-flex gap-1">
+          <Button size="icon-sm" variant="ghost" aria-label={`Edit ${p.product_name}`} onClick={() => setEditing(p)}>
+            <Pencil />
+          </Button>
+          <Button size="icon-sm" variant="ghost" aria-label={`Delete ${p.product_name}`} onClick={() => setDeleting(p)} className="hover:text-danger">
+            <Trash2 />
+          </Button>
+        </span>
+      ),
+    },
+  ];
 
   return (
-    <div className={tableCardClass}>
-      <div className="mb-3 flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search product or supplier…"
-            className={`h-10 w-full rounded-lg border pl-9 pr-3 text-sm ${inputDark}`}
-          />
-        </div>
-        <div className="flex items-center justify-center gap-2 sm:justify-start">
-          <DatePicker value={from} onChange={setFrom} className="w-36" />
-          <span className="text-white/40">→</span>
-          <DatePicker value={to} onChange={setTo} className="w-36" />
-          {(from || to) && (
-            <Button size="sm" variant="outline" onClick={() => { setFrom(""); setTo(""); }}>
-              Clear
-            </Button>
-          )}
-        </div>
-      </div>
-
-      <TableScroll className="rounded-xl border-[#222] bg-[#1a1a1a]">
-        <table className="w-full min-w-[40rem] text-sm">
-          <thead className="sticky top-0 z-10 [&_th]:bg-[#1a1a1a]">
-            <tr className="border-b border-[#222] text-left text-xs text-gray-500">
-              {sortTh("purchase_date", "Date")}
-              {sortTh("product_name", "Product")}
-              <th className="p-3">Qty</th>
-              <th className="p-3">Unit Price</th>
-              {sortTh("total_cost", "Total")}
-              <th className="p-3">Supplier</th>
-              <th className="p-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="text-gray-300">
-            {filtered.length === 0 && (
-              <tr>
-                <td colSpan={7} className="p-8 text-center text-gray-500">No purchases found.</td>
-              </tr>
+    <>
+      <DataTable
+        rows={rows}
+        columns={columns}
+        rowKey={(p) => p.id}
+        persistKey="admin:purchases"
+        initialSort="date"
+        initialDir="desc"
+        fill
+        search={{ fields: (p) => [p.product_name, p.supplier, p.notes], placeholder: "Product or supplier" }}
+        dateField={(p) => p.purchase_date}
+        filters={
+          <>
+            <Segmented
+              value={method}
+              onChange={setMethod}
+              options={[
+                { value: "all", label: "All" },
+                { value: "cash", label: "Cash" },
+                { value: "upi", label: "UPI" },
+                { value: "split", label: "Both" },
+                ...(untagged ? [{ value: "untagged" as const, label: "Not tagged", count: untagged }] : []),
+              ]}
+            />
+            {onlyBatch && (
+              <Button size="sm" variant="outline" onClick={() => setOnlyBatch(null)}>
+                One trip · show all
+              </Button>
             )}
-            {pageItems.map((p) => (
-              <tr
-                key={p.id}
-                onClick={() => setEditing(p)}
-                className="cursor-pointer border-b border-[#222] last:border-0 hover:bg-white/5"
-              >
-                <td className="p-3 whitespace-nowrap">{formatDate(p.purchase_date)}</td>
-                <td className="p-3 font-medium text-white">{p.product_name}</td>
-                <td className="p-3">{p.quantity}</td>
-                <td className="num p-3">{formatCurrency(p.unit_price, currency)}</td>
-                <td className="num p-3">{formatCurrency(p.total_cost, currency)}</td>
-                <td className="p-3">{p.supplier ?? "—"}</td>
-                <td className="p-3" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex justify-end gap-1">
-                    <button onClick={() => setEditing(p)} className="rounded p-1.5 text-gray-400 hover:bg-white/10 hover:text-white" aria-label="Edit">
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button onClick={() => setDeleting(p)} className="rounded p-1.5 text-gray-400 hover:bg-red-500/15 hover:text-red-400" aria-label="Delete">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </TableScroll>
-      <div className="shrink-0">
-        <Pagination page={page} totalPages={totalPages} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />
-      </div>
+          </>
+        }
+        summary={(visible) => (
+          <span>
+            {visible.length} lines · <Amount value={visible.reduce((s, p) => s + Number(p.total_cost), 0)} currency={currency} className="text-fg" />
+          </span>
+        )}
+      />
 
       {editing && (
         <EditPurchaseModal
@@ -193,21 +214,26 @@ export function PurchasesTable({
           suppliers={suppliers}
           currency={currency}
           onClose={() => setEditing(null)}
-          onSaved={() => { setEditing(null); router.refresh(); }}
+          onSaved={() => {
+            setEditing(null);
+            router.refresh();
+          }}
         />
       )}
 
-      <Modal open={!!deleting} onClose={() => setDeleting(null)} title="Delete purchase">
-        <p className="mb-5 text-sm text-stone-400">
-          Delete this purchase of <span className="font-semibold text-white">{deleting?.product_name}</span>? The{" "}
-          {deleting?.quantity} unit(s) it added will be removed from stock.
-        </p>
-        <div className="grid grid-cols-2 gap-2.5">
-          <Button variant="outline" className="w-full" onClick={() => setDeleting(null)} disabled={busy}>Cancel</Button>
-          <Button className="w-full bg-red-500 text-white hover:bg-red-600" onClick={confirmDelete} disabled={busy}>Delete</Button>
-        </div>
-      </Modal>
-    </div>
+      <ConfirmDialog
+        open={!!deleting}
+        title="Delete this purchase?"
+        description={
+          deleting ? `${deleting.quantity} × ${deleting.product_name} come off stock, and the cost leaves the books. This can't be undone.` : ""
+        }
+        confirmLabel="Delete purchase"
+        destructive
+        loading={busy}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleting(null)}
+      />
+    </>
   );
 }
 
@@ -218,7 +244,7 @@ function EditPurchaseModal({
   onClose,
   onSaved,
 }: {
-  purchase: Purchase;
+  purchase: PurchaseRow;
   suppliers: Supplier[];
   currency: string;
   onClose: () => void;
@@ -233,28 +259,15 @@ function EditPurchaseModal({
   });
   const [saving, setSaving] = useState(false);
   const total = (Number(form.quantity) || 0) * (Number(form.unit_price) || 0);
-
-  // Live suggestions from the saved supplier directory.
   const supplierMatches = useMemo(() => {
     const q = form.supplier.trim().toLowerCase();
-    if (!q) return [];
-    return suppliers.filter((s) => s.name.toLowerCase().includes(q)).slice(0, 6);
+    return q ? suppliers.filter((s) => s.name.toLowerCase().includes(q)).slice(0, 6) : [];
   }, [suppliers, form.supplier]);
-
-  // Exact (case-insensitive) hit — typing this won't create a new supplier.
-  const matchedSupplier = useMemo(() => {
-    const q = form.supplier.trim().toLowerCase();
-    return q ? suppliers.find((s) => s.name.toLowerCase() === q) : undefined;
-  }, [suppliers, form.supplier]);
+  const known = suppliers.some((s) => s.name.toLowerCase() === form.supplier.trim().toLowerCase());
 
   async function save() {
     setSaving(true);
-    // A typed-in supplier that isn't on record yet is saved to the directory so
-    // it shows up in the dropdown next time — same as the New Purchase form.
-    const supplierName = form.supplier.trim();
-    if (supplierName && !matchedSupplier) {
-      await createSupplierAction(supplierName);
-    }
+    if (form.supplier.trim() && !known) await createSupplierAction(form.supplier.trim());
     const res = await updatePurchaseAction(purchase.id, {
       quantity: Number(form.quantity) || 1,
       unit_price: Number(form.unit_price) || 0,
@@ -263,30 +276,41 @@ function EditPurchaseModal({
       notes: form.notes,
     });
     setSaving(false);
-    if (!res.ok) return toast.error(res.error ?? "Failed to save.");
+    if (!res.ok) return toast.error(res.error ?? "Failed to save");
     toast.success("Purchase updated");
     onSaved();
   }
 
   return (
-    <Modal open onClose={onClose} title={`Edit purchase · ${purchase.product_name}`}>
-      <div className="space-y-3">
+    <Modal
+      open
+      onClose={onClose}
+      title={`Edit ${purchase.product_name}`}
+      description="Changing the quantity adjusts stock by the difference"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button onClick={save} loading={saving}>
+            Save · {formatCurrency(total, currency)}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label className="text-gray-300">Quantity</Label>
-            <Input type="number" min="1" value={form.quantity} onChange={(e) => setForm((f) => ({ ...f, quantity: e.target.value }))} className={inputDark} />
-          </div>
-          <div>
-            <Label className="text-gray-300">Unit cost ({currency})</Label>
-            <Input type="number" min="0" step="0.01" value={form.unit_price} onChange={(e) => setForm((f) => ({ ...f, unit_price: e.target.value }))} className={inputDark} />
-          </div>
+          <Field label="Quantity">
+            <Input type="number" min="1" value={form.quantity} onChange={(e) => setForm((f) => ({ ...f, quantity: e.target.value }))} />
+          </Field>
+          <Field label={`Unit cost (${currency})`}>
+            <Input type="number" min="0" step="0.01" value={form.unit_price} onChange={(e) => setForm((f) => ({ ...f, unit_price: e.target.value }))} />
+          </Field>
         </div>
-        <div>
-          <Label className="text-gray-300">Purchase date</Label>
+        <Field label="Date">
           <DatePicker value={form.purchase_date} onChange={(v) => setForm((f) => ({ ...f, purchase_date: v }))} />
-        </div>
-        <div>
-          <Label className="text-gray-300">Supplier</Label>
+        </Field>
+        <Field label="Supplier" hint={form.supplier.trim() && !known ? "New supplier, saved with this change" : undefined}>
           <Autocomplete
             value={form.supplier}
             onChange={(v) => setForm((f) => ({ ...f, supplier: v }))}
@@ -294,18 +318,12 @@ function EditPurchaseModal({
             getKey={(s) => s.id}
             getLabel={(s) => s.name}
             onPick={(s) => setForm((f) => ({ ...f, supplier: s.name }))}
-            placeholder="Type a supplier…"
-            inputClassName={inputDark}
+            placeholder="Supplier"
           />
-          {form.supplier.trim() && !matchedSupplier && (
-            <p className="mt-1.5 text-xs text-emerald-400">New supplier — saved on update.</p>
-          )}
-        </div>
-        <p className="text-sm text-gray-400">Total: <span className="font-semibold text-white">{formatCurrency(total, currency)}</span></p>
-        <div className="grid grid-cols-2 gap-2.5 pt-1">
-          <Button variant="outline" className="w-full" onClick={onClose} disabled={saving}>Cancel</Button>
-          <Button className="w-full" onClick={save} disabled={saving}>Save</Button>
-        </div>
+        </Field>
+        <Field label="Note">
+          <Input value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} placeholder="Optional" />
+        </Field>
       </div>
     </Modal>
   );

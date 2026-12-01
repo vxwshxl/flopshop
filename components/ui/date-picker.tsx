@@ -77,10 +77,10 @@ export function DatePicker({
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex h-10 w-full items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 text-left text-sm text-white transition hover:bg-white/10 focus:border-lime-400 focus:outline-none focus:ring-2 focus:ring-lime-400/30"
+        className="flex h-9 w-full items-center gap-2 rounded-control border border-line-2 bg-surface-2 px-3 text-left text-sm text-fg transition-[border-color,box-shadow] hover:border-white/20 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/20"
       >
         <CalendarDays className="h-4 w-4 shrink-0 opacity-60" />
-        <span className={cn("truncate", !selected && "text-white/40")}>
+        <span className={cn("truncate", !selected && "text-fg-3")}>
           {selected ? format(selected, "dd MMM yyyy") : placeholder}
         </span>
       </button>
@@ -91,27 +91,27 @@ export function DatePicker({
           <div
             id="dp-pop"
             style={{ position: "fixed", left: rect.left, top: rect.top, zIndex: 1000 }}
-            className="w-72 rounded-xl border border-white/15 bg-[#0c0c0c] p-3 shadow-2xl"
+            className="w-72 rounded-card border border-line-2 bg-surface-2 p-3 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)]"
           >
             <div className="mb-2 flex items-center justify-between">
               <button
                 type="button"
                 onClick={() => setView((v) => addMonths(v, -1))}
-                className="grid h-7 w-7 place-items-center rounded-md text-white/70 hover:bg-white/10 hover:text-white"
+                className="grid h-7 w-7 place-items-center rounded-md text-fg-2 hover:bg-surface-3 hover:text-fg"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <span className="text-sm font-semibold text-white">{format(view, "MMMM yyyy")}</span>
+              <span className="text-sm font-medium text-fg">{format(view, "MMMM yyyy")}</span>
               <button
                 type="button"
                 onClick={() => setView((v) => addMonths(v, 1))}
-                className="grid h-7 w-7 place-items-center rounded-md text-white/70 hover:bg-white/10 hover:text-white"
+                className="grid h-7 w-7 place-items-center rounded-md text-fg-2 hover:bg-surface-3 hover:text-fg"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mb-1 grid grid-cols-7 text-center text-[10px] font-medium uppercase text-white/40">
+            <div className="mb-1 grid grid-cols-7 text-center text-[11px] text-fg-3">
               {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
                 <span key={i}>{d}</span>
               ))}
@@ -132,9 +132,9 @@ export function DatePicker({
                     className={cn(
                       "h-8 rounded-md text-sm transition",
                       isSel
-                        ? "bg-lime-400 font-bold text-black"
-                        : "text-white/80 hover:bg-white/10",
-                      muted && !isSel && "text-white/25"
+                        ? "bg-accent font-medium text-accent-ink"
+                        : "text-fg hover:bg-surface-3",
+                      muted && !isSel && "text-fg-3/60"
                     )}
                   >
                     {format(day, "d")}

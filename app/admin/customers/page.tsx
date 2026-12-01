@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/paginate";
 import { getCurrentProfile } from "@/lib/supabase/queries";
 import { CustomersManager } from "@/components/admin/CustomersManager";
+import { groupDues, loadOwingOrders } from "@/lib/server/orderForm";
 import type { Customer, Hostel } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -32,8 +33,11 @@ export default async function CustomersPage() {
     balances[w.customer_id] = Number(w.balance);
   }
 
+  const dues = groupDues(await loadOwingOrders(), customers);
+
   return (
     <CustomersManager
+      dues={dues}
       customers={customers}
       hostels={(hostelsData as Hostel[]) ?? []}
       balances={balances}

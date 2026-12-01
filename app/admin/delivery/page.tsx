@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { getSettings } from "@/lib/supabase/queries";
-import { StatCard, PageHeader } from "@/components/admin/StatCard";
-import { Truck, Users, Clock, CheckCircle } from "lucide-react";
+import { Page, PageHeader, Panel, Stat, StatGrid } from "@/components/admin/kit";
 import { formatCurrency } from "@/lib/utils/formatters";
 import type { Profile, Order, DeliverySettlement } from "@/lib/types";
 import { AdminDeliveryRefresh } from "@/components/admin/AdminDeliveryRefresh";
@@ -145,49 +144,27 @@ export default async function AdminDeliveryPage() {
   }));
 
   return (
-    // Not a viewport-locked table page: the settlements section sits below the
-    // partners card, so the page has to scroll normally or the two collide.
-    <div className="pb-6">
+    <Page>
       <AdminDeliveryRefresh />
       <RealtimeRefresh table="orders" channel="admin:delivery:orders" />
       <RealtimeRefresh table="profiles" channel="admin:delivery:profiles" />
       <RealtimeRefresh table="delivery_settlements" channel="admin:delivery:settlements" />
-      <PageHeader title="Delivery Partners" />
+      <PageHeader title="Delivery" description="Partners, what they're carrying now, and settling the cash they collect" />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard
-          label="Active Now"
-          value={activeCount}
-          icon={<Users className="h-4 w-4" />}
-          hint={`${totalPartners} total partners`}
-        />
-        <StatCard
-          label="Out for Delivery"
-          value={currentlyOut}
-          icon={<Truck className="h-4 w-4" />}
-        />
-        <StatCard
-          label="Total Delivered"
-          value={totalDelivered}
-          icon={<CheckCircle className="h-4 w-4" />}
-        />
-        <StatCard
-          label="Total Paid Out"
-          value={formatCurrency(totalEarningsPaid, currency)}
-          icon={<Clock className="h-4 w-4" />}
-        />
-      </div>
+      <StatGrid cols={4}>
+        <Stat label="Online now" value={activeCount} hint={`of ${totalPartners} partners`} emphasis={activeCount > 0} />
+        <Stat label="Out for delivery" value={currentlyOut} />
+        <Stat label="Delivered" value={totalDelivered} hint="All time" />
+        <Stat label="Paid to partners" value={formatCurrency(totalEarningsPaid, currency ?? "₹")} hint="All time" />
+      </StatGrid>
 
-      <div className="glass mt-4 rounded-2xl">
-        <div className="glass-line flex items-center border-b px-4 py-3">
-          <h3 className="text-sm font-bold text-stone-900 dark:text-white">Delivery Partners</h3>
+      <Panel title="Partners" flush>
+        <div className="mt-1 border-t border-line">
+          <DeliveryPartnersTable partners={partnerStats} currency={currency ?? "₹"} />
         </div>
-        <div className="p-4">
-          <DeliveryPartnersTable partners={partnerStats} currency={currency} />
-        </div>
-      </div>
+      </Panel>
 
-      <DeliverySettlements pending={pendingSettlements} history={settlementHistory} currency={currency} />
-    </div>
+      <DeliverySettlements pending={pendingSettlements} history={settlementHistory} currency={currency ?? "₹"} />
+    </Page>
   );
 }

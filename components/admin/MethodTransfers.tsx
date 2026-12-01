@@ -77,15 +77,15 @@ export function MethodTransfers({
   return (
     <>
       <AdminCard
-        title="Income Transfers"
+        title="Income transfers"
         action={
-          <Button size="sm" variant="outline" onClick={() => setOpen(true)} className="border-[#333] text-gray-300">
+          <Button size="sm" variant="outline" onClick={() => setOpen(true)} className="border-line-2 text-fg">
             <ArrowLeftRight className="h-4 w-4" /> Transfer
           </Button>
         }
       >
         {transfers.length === 0 ? (
-          <p className="py-6 text-center text-sm text-gray-500">
+          <p className="py-6 text-center text-sm text-fg-3">
             No transfers. Move income between methods to correct the breakdown.
           </p>
         ) : (
@@ -94,28 +94,28 @@ export function MethodTransfers({
               const srcs = (t.legs ?? []).filter((l) => Number(l.delta) < 0);
               const dests = (t.legs ?? []).filter((l) => Number(l.delta) > 0);
               return (
-                <div key={t.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-[#222] px-3 py-2 text-sm">
-                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-gray-300">
+                <div key={t.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-line px-3 py-2 text-sm">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-fg">
                     {srcs.map((l, i) => (
                       <span key={l.id}>
-                        {i > 0 && <span className="text-gray-600"> + </span>}
+                        {i > 0 && <span className="text-fg-3"> + </span>}
                         {INCOME_METHOD_LABEL[l.method]} {formatCurrency(Math.abs(Number(l.delta)), currency)}
                       </span>
                     ))}
-                    <ArrowRight className="h-3.5 w-3.5 text-gray-500" />
+                    <ArrowRight className="h-3.5 w-3.5 text-fg-3" />
                     {dests.map((l, i) => (
-                      <span key={l.id} className="font-medium text-white">
-                        {i > 0 && <span className="text-gray-600"> + </span>}
+                      <span key={l.id} className="font-medium text-fg">
+                        {i > 0 && <span className="text-fg-3"> + </span>}
                         {INCOME_METHOD_LABEL[l.method]} {formatCurrency(Number(l.delta), currency)}
                       </span>
                     ))}
                   </div>
                   <div className="ml-auto flex min-w-0 items-center gap-2">
-                    <span className="shrink-0 text-xs text-gray-500">{formatDate(t.date)}</span>
-                    {t.note && <span className="min-w-0 truncate text-xs text-gray-500">“{t.note}”</span>}
+                    <span className="shrink-0 text-xs text-fg-3">{formatDate(t.date)}</span>
+                    {t.note && <span className="min-w-0 truncate text-xs text-fg-3">“{t.note}”</span>}
                     <button
                       onClick={() => setDeleteTarget(t)}
-                      className="rounded-md p-1.5 text-gray-500 hover:bg-red-500/15 hover:text-red-500"
+                      className="rounded-md p-1.5 text-fg-3 hover:bg-danger/12 hover:text-danger"
                       aria-label="Delete transfer"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -166,7 +166,7 @@ export function MethodTransfers({
                   <button
                     type="button"
                     onClick={() => setSources((s) => s.filter((_, j) => j !== i))}
-                    className="rounded-md p-2 text-stone-500 hover:bg-red-500/15 hover:text-red-500"
+                    className="rounded-md p-2 text-fg-3 hover:bg-danger/12 hover:text-danger"
                     aria-label="Remove source"
                   >
                     <X className="h-4 w-4" />
@@ -177,7 +177,7 @@ export function MethodTransfers({
             <button
               type="button"
               onClick={() => setSources((s) => [...s, { method: "other", amount: "" }])}
-              className="inline-flex items-center gap-1 text-xs font-medium text-yellow-500 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
             >
               <Plus className="h-3.5 w-3.5" /> Add source
             </button>
@@ -192,7 +192,7 @@ export function MethodTransfers({
                 </option>
               ))}
             </Select>
-            <p className="mt-1 text-xs text-stone-500">
+            <p className="mt-1 text-xs text-fg-3">
               {INCOME_METHOD_LABEL[dest]} receives <b>{formatCurrency(total, currency)}</b>.
             </p>
           </div>

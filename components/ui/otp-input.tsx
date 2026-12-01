@@ -57,7 +57,7 @@ export function OtpInput({
           maxLength={1}
           autoFocus={autoFocus && i === 0}
           aria-label={`Digit ${i + 1}`}
-          className="h-14 w-12 rounded-xl border border-white/15 bg-white/5 text-center text-2xl font-bold text-white focus:border-lime-400 focus:outline-none focus:ring-2 focus:ring-lime-400/30"
+          className="h-14 w-12 rounded-card border border-line-2 bg-surface-2 text-center font-mono text-2xl text-fg focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/20"
         />
       ))}
     </div>

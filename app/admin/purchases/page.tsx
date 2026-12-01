@@ -2,29 +2,26 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/paginate";
-import { getSettings } from "@/lib/supabase/queries";
-import { PageHeader } from "@/components/admin/StatCard";
+import { getCurrentSeason, getSettings } from "@/lib/supabase/queries";
+import { Page, PageHeader, Stat, StatGrid } from "@/components/admin/kit";
 import { Button } from "@/components/ui/button";
-import { formatCurrency } from "@/lib/utils/formatters";
+import { formatCurrency, istDateString } from "@/lib/utils/formatters";
 import { RealtimeRefresh } from "@/components/RealtimeRefresh";
-import { PurchasesTable } from "@/components/admin/PurchasesTable";
-import { tablePageClass } from "@/components/admin/TableShell";
-import type { Purchase, Supplier } from "@/lib/types";
+import { PurchasesTable, type PurchaseRow } from "@/components/admin/PurchasesTable";
+import type { Supplier } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export default async function PurchasesPage() {
+export default async function PurchasesPage({ searchParams }: { searchParams: Promise<{ batch?: string }> }) {
   const supabase = await createClient();
-  const settings = await getSettings();
-  const currency = settings.currency_symbol;
+  const [{ batch }, settings, season] = await Promise.all([searchParams, getSettings(), getCurrentSeason()]);
+  const currency = settings.currency_symbol ?? "₹";
 
-  // The header sums total spend over the whole table, and the table paginates
-  // client-side — both need every row, not PostgREST's first 1000.
   const [list, { data: suppliers }] = await Promise.all([
-    fetchAllRows<Purchase>((from, to) =>
+    fetchAllRows<PurchaseRow>((from, to) =>
       supabase
         .from("purchases")
-        .select("*")
+        .select("*, batch:purchase_batches(id, method, paid_cash)")
         .order("purchase_date", { ascending: false })
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
@@ -32,28 +29,46 @@ export default async function PurchasesPage() {
     ),
     supabase.from("suppliers").select("*").eq("is_active", true).order("name"),
   ]);
-  const totalSpent = list.reduce((s, p) => s + Number(p.total_cost), 0);
+
+  const seasonDay = season ? istDateString(season.started_at) : null;
+  const inScope = seasonDay ? list.filter((p) => p.purchase_date >= seasonDay) : list;
+  const sum = (rows: PurchaseRow[]) => rows.reduce((s, p) => s + Number(p.total_cost), 0);
+  const method = (p: PurchaseRow) => p.batch?.method ?? p.payment_method ?? null;
+  const cash = inScope.reduce((s, p) => {
+    const m = method(p);
+    if (m === "cash") return s + Number(p.total_cost);
+    return s;
+  }, 0);
+  const upi = inScope.reduce((s, p) => (method(p) === "upi" ? s + Number(p.total_cost) : s), 0);
+  const untagged = inScope.filter((p) => !method(p));
 
   return (
-    <div className={tablePageClass}>
+    <Page>
       <RealtimeRefresh table="purchases" channel="admin:purchases" />
       <PageHeader
         title="Purchases"
-        subtitle={
-          <span className="hidden lg:inline">
-            {list.length} purchases · {formatCurrency(totalSpent, currency)} spent
-          </span>
-        }
-        action={
+        meta={`${list.length}`}
+        description="Stock bought for the shop, and how each trip was paid"
+        actions={
           <Link href="/admin/purchases/new">
-            <Button variant="dark">
-              <Plus className="h-4 w-4" /> Add purchase
+            <Button>
+              <Plus /> New purchase
             </Button>
           </Link>
         }
       />
-
-      <PurchasesTable purchases={list} suppliers={(suppliers as Supplier[]) ?? []} currency={currency} />
-    </div>
+      <StatGrid cols={4}>
+        <Stat label={season ? "Spent this season" : "Spent in total"} value={formatCurrency(Math.round(sum(inScope)), currency)} hint={`${inScope.length} lines`} emphasis />
+        <Stat label="Paid in cash" value={formatCurrency(Math.round(cash), currency)} />
+        <Stat label="Paid by UPI" value={formatCurrency(Math.round(upi), currency)} />
+        <Stat
+          label="Not tagged"
+          value={formatCurrency(Math.round(sum(untagged)), currency)}
+          hint={untagged.length ? `${untagged.length} lines without cash or UPI` : "Every line is tagged"}
+          tone={untagged.length ? "warn" : undefined}
+        />
+      </StatGrid>
+      <PurchasesTable purchases={list} suppliers={(suppliers as Supplier[]) ?? []} currency={currency} batchFilter={batch ?? null} />
+    </Page>
   );
 }

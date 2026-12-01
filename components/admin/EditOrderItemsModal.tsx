@@ -113,14 +113,14 @@ export function EditOrderItemsModal({
     <Modal open onClose={onClose} title="Edit order items">
       <div className="space-y-3">
         {rows.map((r) => (
-          <div key={r.key} className="rounded-lg border border-white/10 p-3">
+          <div key={r.key} className="rounded-lg border border-line p-3">
             <div className="mb-2 flex items-center justify-between">
-              <Label className="text-gray-300">Item</Label>
+              <Label className="text-fg">Item</Label>
               <button
                 type="button"
                 onClick={() => removeRow(r.key)}
                 disabled={saving}
-                className="text-xs font-medium text-red-400 hover:text-red-300 disabled:opacity-50"
+                className="text-xs font-medium text-danger hover:text-danger disabled:opacity-50"
               >
                 Remove
               </button>
@@ -137,11 +137,11 @@ export function EditOrderItemsModal({
             </Select>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label className="text-gray-300">Qty</Label>
+                <Label className="text-fg">Qty</Label>
                 <Input type="number" min="1" value={r.quantity} onChange={(e) => set(r.key, "quantity", e.target.value)} />
               </div>
               <div>
-                <Label className="text-gray-300">Unit price ({currency})</Label>
+                <Label className="text-fg">Unit price ({currency})</Label>
                 <Input type="number" min="0" step="0.01" value={r.unit_price} onChange={(e) => set(r.key, "unit_price", e.target.value)} />
               </div>
             </div>
@@ -150,9 +150,9 @@ export function EditOrderItemsModal({
         <Button variant="outline" size="sm" className="w-full" onClick={addRow} disabled={saving || products.length === 0}>
           + Add item
         </Button>
-        <p className="text-sm text-gray-400">
-          New items total: <span className="font-semibold text-white">{formatCurrency(total, currency)}</span>
-          <span className="text-gray-500"> (delivery fee unchanged)</span>
+        <p className="text-sm text-fg-2">
+          New items total: <span className="font-medium text-fg">{formatCurrency(total, currency)}</span>
+          <span className="text-fg-3"> (delivery fee unchanged)</span>
         </p>
         <div className="grid grid-cols-2 gap-2.5">
           <Button variant="outline" className="w-full" onClick={onClose} disabled={saving}>Cancel</Button>

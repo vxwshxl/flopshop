@@ -3,7 +3,11 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { Users, Trash2, CheckCircle2, Clock, UserCheck } from "lucide-react";
+import { Trash2, UserCheck } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Panel, Receipt, Leader, Amount } from "@/components/admin/kit";
+import { Segmented } from "@/components/admin/DataTable";
+import { tagMethodAction } from "@/app/admin/cashbook/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -18,6 +22,8 @@ export type SettlementRow = {
   profit_base: number;
   settled_through: string;
   status: "pending" | "confirmed";
+  /** How it was paid; null on payouts recorded before this was tracked. */
+  method: "cash" | "upi" | null;
   confirmed_at: string | null;
   note: string | null;
   created_at: string;
@@ -43,13 +49,9 @@ export type HolderView = {
 
 function StatusBadge({ status }: { status: "pending" | "confirmed" }) {
   return status === "confirmed" ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-500">
-      <CheckCircle2 className="h-3 w-3" /> Confirmed
-    </span>
+    <Badge tone="ok" dot>Received</Badge>
   ) : (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-500">
-      <Clock className="h-3 w-3" /> Pending
-    </span>
+    <Badge tone="warn" dot>Awaiting them</Badge>
   );
 }
 
@@ -59,6 +61,9 @@ function HolderCard({ holder, currency }: { holder: HolderView; currency: string
   // Amount to pay out now — defaults to the full balance, but can be trimmed to
   // pay a round number and leave the change in the holder's share.
   const [amount, setAmount] = useState(holder.outstandingAmount.toFixed(2));
+  const [method, setMethod] = useState<"cash" | "upi" | null>(null);
+  const [allHistory, setAllHistory] = useState(false);
+  const history = allHistory ? holder.history : holder.history.slice(0, 5);
   const [busy, startTransition] = useTransition();
   const [reverseTarget, setReverseTarget] = useState<SettlementRow | null>(null);
   const [reversing, setReversing] = useState(false);
@@ -80,26 +85,28 @@ function HolderCard({ holder, currency }: { holder: HolderView; currency: string
     if (!valid) {
       toast.error(
         pay > holder.outstandingAmount
-          ? "Amount is more than what's outstanding."
-          : "Enter an amount above 0."
+          ? "That's more than they're owed"
+          : "Enter an amount above zero"
       );
       return;
     }
+    if (!method) {
+      toast.error("Choose cash or UPI");
+      return;
+    }
     startTransition(async () => {
-      const res = await settleShareholderAction(holder.id, note, Number(pay.toFixed(2)));
+      const res = await settleShareholderAction(holder.id, note, Number(pay.toFixed(2)), method);
       if (!res.ok) {
         toast.error(res.error);
         return;
       }
       toast.success(
         res.carry > 0
-          ? `Settled ${formatCurrency(res.amount, currency)} to ${res.name} · ${formatCurrency(
-              res.carry,
-              currency
-            )} left in their share.`
-          : `Settled ${formatCurrency(res.amount, currency)} to ${res.name}.`
+          ? `Paid ${formatCurrency(res.amount, currency)} to ${res.name} · ${formatCurrency(res.carry, currency)} stays in their share`
+          : `Paid ${formatCurrency(res.amount, currency)} to ${res.name}`
       );
       setNote("");
+      setMethod(null);
       router.refresh();
     });
   }
@@ -111,140 +118,144 @@ function HolderCard({ holder, currency }: { holder: HolderView; currency: string
     setReversing(false);
     if (!res.ok) return toast.error(res.error);
     setReverseTarget(null);
-    toast.success("Settlement reversed.");
+    toast.success("Payout reversed");
+    router.refresh();
+  }
+
+  async function tag(h: SettlementRow, m: "cash" | "upi") {
+    const res = await tagMethodAction("shareholder_settlement", h.id, m);
+    if (!res.ok) return toast.error(res.error);
     router.refresh();
   }
 
   return (
-    <div className="rounded-xl border border-black/10 p-4 dark:border-white/10">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <div className="flex flex-col gap-4 rounded-card border border-line bg-surface-2/40 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="min-w-0 break-words font-bold text-stone-900 dark:text-white">{holder.name}</span>
-            <span className="text-xs text-stone-500">{holder.share_percent}%</span>
-            {!holder.is_active && (
-              <span className="rounded-full border border-black/15 px-2 py-0.5 text-[10px] text-stone-500 dark:border-white/15">
-                Inactive
-              </span>
-            )}
-          </div>
-          <p className="mt-0.5 flex flex-wrap items-center gap-1 break-words text-xs text-stone-500">
+          <p className="flex flex-wrap items-baseline gap-2">
+            <span className="text-[15px] text-fg">{holder.name}</span>
+            <span className="font-mono text-xs text-fg-3">{holder.share_percent}%</span>
+            {!holder.is_active && <Badge tone="neutral">Inactive</Badge>}
+          </p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-fg-3">
             {holder.type && <span className="capitalize">{holder.type}</span>}
-            {holder.type && holder.linkedLabel && " · "}
+            {holder.type && " · "}
             {holder.linkedLabel ? (
               <span className="inline-flex items-center gap-1">
-                <UserCheck className="h-3 w-3" /> {holder.linkedLabel}
+                <UserCheck className="size-3" /> {holder.linkedLabel}
               </span>
             ) : (
-              <span className="text-amber-500">no account linked</span>
+              <span className="text-warn">No account linked</span>
             )}
           </p>
         </div>
-        <div className="min-w-0 text-right">
-          <p className="num text-lg font-extrabold text-stone-900 dark:text-white">
-            {formatCurrency(holder.outstandingAmount, currency)}
-          </p>
-          <p className="break-words text-[11px] text-stone-500">
-            {holder.share_percent}% of {formatCurrency(holder.outstandingBase, currency)}
-            {holder.profit_from ? ` · from ${formatDate(holder.profit_from)}` : ""}
-          </p>
-          {holder.outstandingCarry > 0 && (
-            <p className="break-words text-[11px] text-stone-500">
-              {formatCurrency(holder.outstandingShare, currency)} new +{" "}
-              {formatCurrency(holder.outstandingCarry, currency)} carried over
-            </p>
-          )}
+        <div className="text-right">
+          <Amount value={holder.outstandingAmount} currency={currency} className="text-xl text-fg" />
+          <p className="text-xs text-fg-3">owed now</p>
         </div>
       </div>
 
+      <Receipt>
+        <Leader label={`${holder.share_percent}% of profit`} value={<Amount value={holder.outstandingBase} currency={currency} muted />} />
+        <Leader label="Their share" value={<Amount value={holder.outstandingShare} currency={currency} />} />
+        {holder.outstandingCarry > 0 && <Leader label="Kept from last payout" value={<Amount value={holder.outstandingCarry} currency={currency} />} />}
+        {holder.profit_from && <p className="text-xs text-fg-3">Counting from {formatDate(holder.profit_from)}</p>}
+      </Receipt>
+
       {holder.outstandingAmount > 0 && (
-        <div className="mt-3 space-y-2">
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <div className="relative sm:w-44">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-stone-500">
-                {currency}
-              </span>
+        <div className="flex flex-col gap-2.5 border-t border-line pt-4">
+          <div className="grid gap-2 sm:grid-cols-[10rem_auto_minmax(0,1fr)]">
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-fg-3">{currency}</span>
               <Input
                 value={amount}
                 inputMode="decimal"
-                aria-label={`Amount to settle to ${holder.name}`}
+                aria-label={`Amount to pay ${holder.name}`}
                 onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
-                placeholder={holder.outstandingAmount.toFixed(2)}
-                className="num pl-7 pr-14 font-semibold"
+                className="pl-7 pr-12 font-mono"
               />
               {pay !== holder.outstandingAmount && (
                 <button
                   type="button"
                   onClick={() => setAmount(holder.outstandingAmount.toFixed(2))}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-yellow-400 hover:bg-yellow-400/15"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-xs text-fg-3 hover:bg-surface-3 hover:text-fg"
                 >
                   Full
                 </button>
               )}
             </div>
-            <Input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Note (optional)"
-              className="sm:flex-1"
+            <Segmented
+              value={method ?? ("" as "cash")}
+              onChange={setMethod}
+              options={[
+                { value: "cash", label: "Cash" },
+                { value: "upi", label: "UPI" },
+              ]}
             />
+            <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note" />
           </div>
-          <Button disabled={busy || !valid} onClick={settle} className="w-full">
-            Settle · {formatCurrency(valid ? pay : 0, currency)}
+          <Button disabled={busy || !valid || !method} onClick={settle}>
+            {method ? `Pay ${formatCurrency(valid ? pay : 0, currency)} by ${method === "cash" ? "cash" : "UPI"}` : "Choose cash or UPI to pay"}
           </Button>
-          {valid && remainder > 0 && (
-            <p className="text-[11px] text-stone-500">
-              {formatCurrency(remainder, currency)} stays in {holder.name}&apos;s share.
-            </p>
-          )}
+          {valid && remainder > 0 && <p className="text-xs text-fg-3">{formatCurrency(remainder, currency)} stays in {holder.name}&apos;s share</p>}
           {!valid && amount.trim() !== "" && (
-            <p className="text-[11px] text-red-500">
-              Enter an amount between {formatCurrency(0.01, currency)} and{" "}
-              {formatCurrency(holder.outstandingAmount, currency)}.
-            </p>
+            <p className="text-xs text-danger">Enter up to {formatCurrency(holder.outstandingAmount, currency)}</p>
           )}
         </div>
       )}
 
       {holder.history.length > 0 && (
-        <div className="mt-3 space-y-1.5 border-t border-black/10 pt-3 dark:border-white/10">
-          {holder.history.map((h) => (
-            <div key={h.id} className="flex items-center justify-between gap-2 text-xs">
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="num font-semibold text-stone-900 dark:text-white">
-                  {formatCurrency(h.amount, currency)}
+        <ul className="flex flex-col divide-y divide-line border-t border-line">
+          {history.map((h) => (
+            <li key={h.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5 text-[13px]">
+              <Amount value={h.amount} currency={currency} className="w-20 text-fg" />
+              {h.method ? (
+                <Badge tone="neutral">{h.method === "cash" ? "Cash" : "UPI"}</Badge>
+              ) : (
+                <span className="inline-flex items-center gap-1">
+                  <span className="text-xs text-warn">Paid by?</span>
+                  <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => tag(h, "cash")}>
+                    Cash
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => tag(h, "upi")}>
+                    UPI
+                  </Button>
                 </span>
-                <StatusBadge status={h.status} />
-                {h.carry_forward > 0 && (
-                  <span className="rounded-full border border-black/15 px-2 py-0.5 text-[10px] text-stone-500 dark:border-white/15">
-                    +{formatCurrency(h.carry_forward, currency)} kept
-                  </span>
-                )}
-                <span className="text-stone-500">{formatDateTime(h.created_at)}</span>
-                {h.note && <span className="min-w-0 break-words text-stone-500">“{h.note}”</span>}
-              </div>
+              )}
+              <StatusBadge status={h.status} />
+              <span className="text-xs text-fg-3">{formatDateTime(h.created_at)}</span>
+              {h.carry_forward > 0 && <span className="text-xs text-fg-3">{formatCurrency(h.carry_forward, currency)} kept</span>}
+              {h.note && <span className="min-w-0 truncate text-xs text-fg-3">{h.note}</span>}
               <button
                 onClick={() => setReverseTarget(h)}
-                className="shrink-0 rounded-md p-1.5 text-black/40 hover:bg-red-500/15 hover:text-red-500 disabled:opacity-50 dark:text-white/40"
-                aria-label="Reverse settlement"
-                title="Reverse settlement"
+                className="ml-auto grid size-7 place-items-center rounded-control text-fg-3 hover:bg-danger/10 hover:text-danger"
+                aria-label="Reverse payout"
+                title="Reverse payout"
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 className="size-3.5" />
               </button>
-            </div>
+            </li>
           ))}
-        </div>
+          {holder.history.length > 5 && (
+            <li className="pt-2.5">
+              <button type="button" onClick={() => setAllHistory((v) => !v)} className="text-xs text-fg-3 hover:text-fg">
+                {allHistory ? "Show fewer" : `Show all ${holder.history.length} payouts`}
+              </button>
+            </li>
+          )}
+        </ul>
       )}
 
       <ConfirmDialog
         open={!!reverseTarget}
-        title="Reverse settlement"
+        title="Reverse this payout?"
         description={
           reverseTarget
-            ? `Reverse this ${formatCurrency(reverseTarget.amount, currency)} settlement? The profit returns to ${holder.name}'s balance.`
+            ? `${formatCurrency(reverseTarget.amount, currency)} goes back into ${holder.name}'s balance and out of the cash book.`
             : ""
         }
-        confirmLabel="Reverse"
+        confirmLabel="Reverse payout"
+        destructive
         loading={reversing}
         onCancel={() => setReverseTarget(null)}
         onConfirm={reverseConfirmed}
@@ -253,28 +264,19 @@ function HolderCard({ holder, currency }: { holder: HolderView; currency: string
   );
 }
 
-export function ShareholderSettlements({
-  holders,
-  currency,
-}: {
-  holders: HolderView[];
-  currency: string;
-}) {
+export function ShareholderSettlements({ holders, currency }: { holders: HolderView[]; currency: string }) {
   const active = holders.filter((h) => h.is_active || h.history.length > 0);
-
   return (
-    <div className="glass mt-4 rounded-2xl">
-      <div className="glass-line flex items-center gap-2 border-b px-4 py-3">
-        <Users className="h-4 w-4 text-yellow-400" />
-        <h3 className="text-sm font-bold text-stone-900 dark:text-white">Settle profit per shareholder</h3>
-      </div>
-      <div className="space-y-3 p-4">
-        {active.length === 0 ? (
-          <p className="text-xs text-stone-500">No shareholders yet — add one in the roster below.</p>
-        ) : (
-          active.map((h) => <HolderCard key={h.id} holder={h} currency={currency} />)
-        )}
-      </div>
-    </div>
+    <Panel title="Pay out profit">
+      {active.length === 0 ? (
+        <p className="text-[13px] text-fg-3">No shareholders yet. Add them in the list below</p>
+      ) : (
+        <div className="grid gap-3 xl:grid-cols-2">
+          {active.map((h) => (
+            <HolderCard key={h.id} holder={h} currency={currency} />
+          ))}
+        </div>
+      )}
+    </Panel>
   );
 }

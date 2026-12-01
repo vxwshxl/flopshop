@@ -41,18 +41,32 @@ export async function fetchAllRows<T>(
   page: (from: number, to: number) => PromiseLike<PageResult>
 ): Promise<T[]> {
   const rows: T[] = [];
+  const size = SUPABASE_MAX_ROWS;
 
-  for (let i = 0; i < MAX_PAGES; i++) {
-    const from = i * SUPABASE_MAX_ROWS;
-    const { data, error } = await page(from, from + SUPABASE_MAX_ROWS - 1);
+  const take = async (i: number) => {
+    const from = i * size;
+    const { data, error } = await page(from, from + size - 1);
     if (error) throw new Error(`fetchAllRows: ${error.message}`);
+    return (data as T[] | null) ?? [];
+  };
 
-    const batch = (data as T[] | null) ?? [];
-    for (const row of batch) rows.push(row);
+  // First page alone — most tables fit in one, and it costs one round trip.
+  const first = await take(0);
+  for (const row of first) rows.push(row);
+  if (first.length < size) return rows;
 
-    // A short page is the last page.
-    if (batch.length < SUPABASE_MAX_ROWS) return rows;
+  // Bigger result sets: fetch the following pages in waves of four at once
+  // instead of one after another. Pages past the end come back empty and
+  // cheap; the first short page ends the walk.
+  const WAVE = 4;
+  for (let start = 1; start < MAX_PAGES; start += WAVE) {
+    const wave = await Promise.all(
+      Array.from({ length: Math.min(WAVE, MAX_PAGES - start) }, (_, k) => take(start + k))
+    );
+    for (const batch of wave) {
+      for (const row of batch) rows.push(row);
+      if (batch.length < size) return rows;
+    }
   }
-
   return rows;
 }

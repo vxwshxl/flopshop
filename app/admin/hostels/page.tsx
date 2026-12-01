@@ -1,17 +1,22 @@
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentProfile } from "@/lib/supabase/queries";
 import { HostelsManager } from "@/components/admin/HostelsManager";
 import type { Hostel } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function HostelsPage() {
-  const profile = await getCurrentProfile();
-  if (!profile || profile.role !== "admin") redirect("/");
-
   const supabase = await createClient();
-  const { data } = await supabase.from("hostels").select("*").order("name");
-
-  return <HostelsManager hostels={(data as Hostel[]) ?? []} />;
+  const [{ data }, { data: profiles }, { data: customers }] = await Promise.all([
+    supabase.from("hostels").select("*").order("name"),
+    supabase.from("profiles").select("hostel_block"),
+    supabase.from("customers").select("hostel_block"),
+  ]);
+  const hostels = (data as Hostel[]) ?? [];
+  const byName = new Map(hostels.map((h) => [h.name.trim().toLowerCase(), h.id]));
+  const usage: Record<string, number> = {};
+  for (const r of [...((profiles as { hostel_block: string | null }[]) ?? []), ...((customers as { hostel_block: string | null }[]) ?? [])]) {
+    const id = byName.get((r.hostel_block ?? "").trim().toLowerCase());
+    if (id) usage[id] = (usage[id] ?? 0) + 1;
+  }
+  return <HostelsManager hostels={hostels} usage={usage} />;
 }

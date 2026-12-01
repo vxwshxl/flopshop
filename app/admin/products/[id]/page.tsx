@@ -1,10 +1,7 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getSettings } from "@/lib/supabase/queries";
-import { PageHeader } from "@/components/admin/StatCard";
-import { Button } from "@/components/ui/button";
+import { Page, PageHeader } from "@/components/admin/kit";
 import { ProductForm } from "@/components/admin/ProductForm";
 import { ProductBuyers, type BuyerRow } from "@/components/admin/ProductBuyers";
 import type { Category, Product } from "@/lib/types";
@@ -59,21 +56,17 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
     }))
     .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 
+  const p = product as Product;
+  const sold = buyers.filter((b) => b.status !== "cancelled").reduce((s, b) => s + b.quantity, 0);
   return (
-    <div className="space-y-6">
+    <Page>
       <PageHeader
-        title="Edit Product"
-        subtitle={(product as Product).name}
-        action={
-          <Link href="/admin/products/new">
-            <Button variant="dark">
-              <Plus className="h-4 w-4" /> Add product
-            </Button>
-          </Link>
-        }
+        back={{ href: "/admin/products", label: "Products" }}
+        title={p.name}
+        description={`${p.current_stock} in stock · ${sold} sold · ${p.is_active ? "in the store" : "hidden from the store"}`}
       />
-      <ProductForm categories={(categories as Category[]) ?? []} product={product as Product} />
-      <ProductBuyers buyers={buyers} currency={settings.currency_symbol} />
-    </div>
+      <ProductForm categories={(categories as Category[]) ?? []} product={p} />
+      <ProductBuyers buyers={buyers} currency={settings.currency_symbol ?? "₹"} />
+    </Page>
   );
 }

@@ -7,6 +7,34 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 
+  /* ── FlopShop interface tokens ──────────────────────────────────────────
+     A graphite ramp for every surface, three text roles, one accent (the
+     FlopShop yellow) and four quiet status tones. Pages use these names —
+     bg-surface, text-fg-2, border-line, bg-accent — instead of raw colours,
+     so the whole console changes from here. */
+  --color-canvas: #0b0b0c;
+  --color-surface: #131315;
+  --color-surface-2: #1a1a1d;
+  --color-surface-3: #222226;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-line-2: rgb(255 255 255 / 0.14);
+  --color-fg: #ececee;
+  --color-fg-2: #a2a2ab;
+  --color-fg-3: #6e6e77;
+  --color-accent: #f5c518;
+  --color-accent-hover: #ffd43d;
+  --color-accent-ink: #181200;
+  --color-ok: #6bc38b;
+  --color-warn: #e9975b;
+  --color-danger: #ef7b74;
+  --color-info: #80a8e2;
+
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 14px;
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
   /* Brand = FlopShop yellow. The `lime-*` ramp is remapped to a warm yellow so
      every brand accent stays consistent. */
   --color-lime-50: #fffbeb;
@@ -42,10 +70,10 @@ body {
   color: #000000;
 }
 
-/* ============ Custom scrollbar (thin, yellow-themed) ============ */
+/* ============ Custom scrollbar (thin, neutral) ============ */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(245, 197, 24, 0.35) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
 }
 *::-webkit-scrollbar {
   width: 5px;
@@ -55,11 +83,11 @@ body {
   background: transparent;
 }
 *::-webkit-scrollbar-thumb {
-  background: rgba(245, 197, 24, 0.35);
+  background: rgba(255, 255, 255, 0.16);
   border-radius: 9999px;
 }
 *::-webkit-scrollbar-thumb:hover {
-  background: rgba(245, 197, 24, 0.55);
+  background: rgba(255, 255, 255, 0.28);
 }
 
 /* ============ Surfaces (flat, dark — Waura style) ============ */
@@ -224,4 +252,59 @@ input[type="number"] {
 .subrow-in { animation: subrow-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
 @media (prefers-reduced-motion: reduce) {
   .subrow-in { animation: none; }
+}
+
+/* ============ Receipt leader (the console's signature) ============
+   "Paid by UPI ·········· ₹1,240" — a label, a dotted run and a mono figure,
+   set like a line on a printed bill. Used for money breakdowns only. */
+.leader {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.leader > .leader-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.leader::after {
+  content: "";
+  order: 1;
+  flex: 1 1 1rem;
+  min-width: 1rem;
+  border-bottom: 1px dotted rgb(255 255 255 / 0.18);
+  transform: translateY(-0.25em);
+}
+.leader > .leader-value {
+  order: 2;
+  font-family: var(--font-geist-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Keyboard focus ring shared by every control in the console. */
+.focus-ring:focus-visible {
+  outline: 2px solid rgb(245 197 24 / 0.7);
+  outline-offset: 2px;
+}
+
+/* Slide-over panel + fade for the dialog layers. */
+@keyframes sheet-in {
+  from { transform: translateX(16px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes layer-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.sheet-in { animation: sheet-in 220ms var(--ease-out-soft) both; }
+.layer-in { animation: layer-in 180ms var(--ease-out-soft) both; }
+.fade-in { animation: fade-in 160ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .sheet-in, .layer-in, .fade-in { animation: none; }
 }

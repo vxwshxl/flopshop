@@ -52,6 +52,29 @@ export const getSettings = cache(async (): Promise<SettingsMap> => {
   return { ...DEFAULT_SETTINGS, ...settingsToMap(data) };
 });
 
+export interface Season {
+  id: string;
+  name: string;
+  started_at: string;
+  opening_cash: number;
+  opening_upi: number;
+}
+
+/**
+ * The season the books currently count from — the latest one started. Null
+ * until the first "Start new season", in which case every figure is all-time.
+ */
+export const getCurrentSeason = cache(async (): Promise<Season | null> => {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("seasons")
+    .select("id, name, started_at, opening_cash, opening_upi")
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return (data as Season | null) ?? null;
+});
+
 /** What the navbar needs out of an auth user. The same OAuth-metadata
  *  unwrapping was copy-pasted into all three layouts. */
 export interface NavUserInfo {

@@ -87,6 +87,23 @@ flopshop/
 
 ---
 
+## Hosting
+
+Production runs on the okhrang VPS, not Vercel:
+
+| Piece | Where |
+| --- | --- |
+| App | `https://flopshop.okhrang.com` — `next start` on `127.0.0.1:3050` under pm2 (`ecosystem.config.cjs`), behind nginx (`deploy/flopshop.okhrang.com.conf`) |
+| Database, auth, storage | Self-hosted Supabase tenant `flopsupa` at `https://flopsupa.okhrang.com` |
+
+Deploy = commit → push → `deploy/deploy.sh`. The server builds `origin/main` in a separate worktree and swaps the build in, keeping the previous one as `.next-prev` for rollback. Production env lives only in `/srv/flopshop/.env` on the server.
+
+Schema changes: run new `supabase/migration_*.sql` files against the tenant database (see `migration_cashbook_seasons.sql` for the cash book, seasons and multi-product purchases).
+
+The old Vercel deployment (`flopshop.vercel.app`) and its Supabase cloud project are kept as a read-only archive.
+
+---
+
 ## Roles & Auth
 
 Authentication runs on **Google OAuth** via Supabase. Every sign-up starts as a `user`; elevate roles from the SQL editor:

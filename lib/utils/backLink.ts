@@ -11,12 +11,12 @@ const UUID = "[0-9a-fA-F-]{36}";
 /** Back target for `/admin/orders/[id]`. */
 export function adminOrderBackLink(from?: string): BackLink {
   if (from && new RegExp(`^/admin/customers/${UUID}$`).test(from)) {
-    return { href: from, label: "Back to customer" };
+    return { href: from, label: "Customer" };
   }
   if (from && new RegExp(`^/admin/users/${UUID}$`).test(from)) {
-    return { href: from, label: "Back to user" };
+    return { href: from, label: "User" };
   }
-  return { href: "/admin/orders", label: "Back to orders" };
+  return { href: "/admin/orders", label: "Orders" };
 }
 
 /** Back target for the storefront `/orders/[id]`, also used by delivery partners. */

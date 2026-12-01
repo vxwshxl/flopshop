@@ -6,14 +6,23 @@ import { DASHBOARD_RANGES, type DashboardRange } from "@/lib/constants/dashboard
 
 export { DASHBOARD_RANGES, type DashboardRange };
 
-export function DashboardRangeSelect({ value }: { value: DashboardRange }) {
+export function DashboardRangeSelect({
+  value,
+  hasSeason = false,
+  fallback = "all",
+}: {
+  value: DashboardRange;
+  hasSeason?: boolean;
+  /** The range used when the URL has none — kept out of the URL. */
+  fallback?: DashboardRange;
+}) {
   const router = useRouter();
   const params = useSearchParams();
   const pathname = usePathname();
 
   function onChange(next: string) {
     const sp = new URLSearchParams(params.toString());
-    if (next === "all") sp.delete("range");
+    if (next === fallback) sp.delete("range");
     else sp.set("range", next);
     const qs = sp.toString();
     router.push(qs ? `${pathname}?${qs}` : pathname);
@@ -21,11 +30,13 @@ export function DashboardRangeSelect({ value }: { value: DashboardRange }) {
 
   return (
     <Select value={value} onChange={(e) => onChange(e.target.value)} className="w-44">
-      {Object.entries(DASHBOARD_RANGES).map(([key, { label }]) => (
-        <option key={key} value={key}>
-          {label}
-        </option>
-      ))}
+      {Object.entries(DASHBOARD_RANGES)
+        .filter(([key]) => key !== "season" || hasSeason)
+        .map(([key, { label }]) => (
+          <option key={key} value={key}>
+            {label}
+          </option>
+        ))}
     </Select>
   );
 }

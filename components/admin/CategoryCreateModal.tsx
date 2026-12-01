@@ -126,7 +126,7 @@ function CategoryFields({
             </option>
           ))}
         </Select>
-        <p className="mt-1.5 text-xs text-white/40">
+        <p className="mt-1.5 text-xs text-fg-3">
           {parentId
             ? "Products filed here also count towards the parent, in the shop and in reports."
             : "Top-level categories get their own button in the shop."}

@@ -213,7 +213,7 @@ function BulkEditFields({
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-white/60">
+      <p className="text-sm text-fg-2">
         Tick a field to change it. Anything left unticked stays as it is.
       </p>
 
@@ -243,12 +243,12 @@ function BulkEditFields({
         />
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex w-40 shrink-0 cursor-pointer items-center gap-2 text-sm font-medium text-white/85">
+          <label className="flex w-40 shrink-0 cursor-pointer items-center gap-2 text-sm font-medium text-fg">
             <input
               type="checkbox"
               checked={status.on}
               onChange={(e) => setStatus((s) => ({ ...s, on: e.target.checked }))}
-              className="h-4 w-4 cursor-pointer accent-yellow-400"
+              className="h-4 w-4 cursor-pointer accent-[#f5c518]"
             />
             Status
           </label>
@@ -300,12 +300,12 @@ function FieldRow({
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="flex w-40 shrink-0 cursor-pointer items-center gap-2 text-sm font-medium text-white/85">
+        <label className="flex w-40 shrink-0 cursor-pointer items-center gap-2 text-sm font-medium text-fg">
           <input
             type="checkbox"
             checked={field.on}
             onChange={(e) => onField({ ...field, on: e.target.checked })}
-            className="h-4 w-4 cursor-pointer accent-yellow-400"
+            className="h-4 w-4 cursor-pointer accent-[#f5c518]"
           />
           {label}
         </label>
@@ -333,13 +333,13 @@ function FieldRow({
             className={field.op === "pct" || unit ? "pr-7" : undefined}
           />
           {(field.op === "pct" || unit) && (
-            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-white/40">
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-fg-3">
               {field.op === "pct" ? "%" : unit}
             </span>
           )}
         </div>
       </div>
-      {hint && field.on && <p className="mt-1 pl-6 text-xs text-white/40">{hint}</p>}
+      {hint && field.on && <p className="mt-1 pl-6 text-xs text-fg-3">{hint}</p>}
     </div>
   );
 }
@@ -357,24 +357,24 @@ function Preview({
   const shown = changes.slice(0, 4);
 
   return (
-    <div className="glass-line rounded-lg border p-3 text-xs">
+    <div className="border-line rounded-lg border p-3 text-xs">
       {incomplete ? (
-        <p className="text-white/50">Enter an amount for every ticked field.</p>
+        <p className="text-fg-2">Enter an amount for every ticked field.</p>
       ) : changes.length === 0 ? (
-        <p className="text-white/50">
+        <p className="text-fg-2">
           Nothing to change — tick a field, or these {total} product
           {total === 1 ? " is" : "s are"} already at those values.
         </p>
       ) : (
         <ul className="space-y-1">
           {shown.map(({ product, notes }) => (
-            <li key={product.id} className="flex flex-wrap gap-x-2 text-white/70">
-              <span className="font-medium text-white">{product.name}</span>
-              <span className="text-white/50">{notes.join(" · ")}</span>
+            <li key={product.id} className="flex flex-wrap gap-x-2 text-fg">
+              <span className="font-medium text-fg">{product.name}</span>
+              <span className="text-fg-2">{notes.join(" · ")}</span>
             </li>
           ))}
           {changes.length > shown.length && (
-            <li className="text-white/40">and {changes.length - shown.length} more…</li>
+            <li className="text-fg-3">and {changes.length - shown.length} more…</li>
           )}
         </ul>
       )}

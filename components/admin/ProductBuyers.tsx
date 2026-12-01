@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { AdminCard } from "@/components/admin/StatCard";
 import { OrderStatusBadge } from "@/components/store/OrderStatusBadge";
-import { Pagination, usePagination } from "@/components/ui/pagination";
-import { formatCurrency, formatDateTime } from "@/lib/utils/formatters";
+import { Amount } from "@/components/admin/kit";
+import { DataTable, type Column } from "@/components/admin/DataTable";
+import { byDate, byNum, byText } from "@/lib/hooks/useTableControls";
+import { formatDateTime } from "@/lib/utils/formatters";
 import type { OrderStatus } from "@/lib/types";
 
 export type BuyerRow = {
@@ -33,77 +33,38 @@ export function ProductBuyers({ buyers, currency }: { buyers: BuyerRow[]; curren
     sold.map((b) => (b.customer_phone?.trim() || b.customer_name.trim().toLowerCase()))
   ).size;
 
-  const { page, setPage, perPage, setPerPage, total, totalPages, pageItems } = usePagination(buyers, 10);
+  const columns: Column<BuyerRow>[] = [
+    { key: "customer", header: "Customer", sort: byText((b) => b.customer_name), mobile: "title", cell: (b) => (
+      <div className="min-w-0">
+        <p className="truncate text-fg">{b.customer_name}</p>
+        <p className="truncate text-xs text-fg-3">{[b.customer_phone, b.customer_room, b.is_manual ? "walk-in" : null].filter(Boolean).join(" · ") || "—"}</p>
+      </div>
+    ) },
+    { key: "order", header: "Order", mobile: "subtitle", cell: (b) => <span className="font-mono text-[13px] text-fg-2">{b.order_number}</span> },
+    { key: "date", header: "Date", sort: byDate((b) => b.created_at), defaultDir: "desc", hideBelow: "lg", mobile: "meta", cell: (b) => <span className="whitespace-nowrap text-fg-3">{formatDateTime(b.created_at)}</span> },
+    { key: "status", header: "Status", mobile: "badge", cell: (b) => <OrderStatusBadge status={b.status} /> },
+    { key: "qty", header: "Qty", align: "right", sort: byNum((b) => b.quantity), defaultDir: "desc", mobile: "meta", mobileLabel: "Qty", cell: (b) => <span className="font-mono text-fg-2">{b.quantity}</span> },
+    { key: "total", header: "Total", align: "right", sort: byNum((b) => b.total_price), defaultDir: "desc", mobile: "value", cell: (b) => <Amount value={Number(b.total_price)} currency={currency} /> },
+  ];
 
   return (
-    <AdminCard title="Who bought this">
-      {buyers.length === 0 ? (
-        <p className="text-sm text-black/50 dark:text-white/50">No one has ordered this product yet.</p>
-      ) : (
-        <>
-          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Stat label="Units sold" value={String(unitsSold)} />
-            <Stat label="Revenue" value={formatCurrency(revenue, currency)} />
-            <Stat label="Buyers" value={String(distinctBuyers)} />
-          </div>
-          <div className="overflow-x-auto rounded-lg border border-black/15 dark:border-white/15">
-            <table className="w-full min-w-[46rem] text-sm">
-              <thead>
-                <tr className="border-b border-black/10 text-left text-xs text-black/50 dark:border-white/10 dark:text-white/50">
-                  <th className="p-3">Order</th>
-                  <th className="p-3">Customer</th>
-                  <th className="p-3">Contact</th>
-                  <th className="p-3">Qty</th>
-                  <th className="p-3">Total</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Date</th>
-                </tr>
-              </thead>
-              <tbody className="text-black/75 dark:text-white/75">
-                {pageItems.map((b, i) => (
-                  <tr key={`${b.order_id}-${i}`} className="border-b border-black/10 last:border-0 hover:bg-yellow-400/10 dark:border-white/10">
-                    <td className="p-3">
-                      <Link href={`/admin/orders/${b.order_id}`} className="font-medium text-black underline decoration-yellow-400 underline-offset-4 dark:text-white">
-                        {b.order_number}
-                      </Link>
-                    </td>
-                    <td className="p-3 whitespace-nowrap">
-                      {b.customer_name}
-                      {b.is_manual && <span className="ml-1 text-[10px] text-black/50 dark:text-white/50">(walk-in)</span>}
-                    </td>
-                    <td className="p-3 whitespace-nowrap text-xs text-black/60 dark:text-white/60">
-                      {b.customer_phone || "—"}
-                      {b.customer_room && <span className="block text-black/40 dark:text-white/40">Room {b.customer_room}</span>}
-                    </td>
-                    <td className="p-3">{b.quantity}</td>
-                    <td className="p-3">{formatCurrency(b.total_price, currency)}</td>
-                    <td className="p-3"><OrderStatusBadge status={b.status} /></td>
-                    <td className="p-3 whitespace-nowrap text-xs text-black/50 dark:text-white/50">{formatDateTime(b.created_at)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            perPage={perPage}
-            total={total}
-            onPage={setPage}
-            onPerPage={setPerPage}
-            pageSizes={[10, 20, 50]}
-          />
-        </>
-      )}
-    </AdminCard>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-black/10 p-3 dark:border-white/10">
-      <p className="text-xs text-black/50 dark:text-white/50">{label}</p>
-      <p className="mt-1 text-lg font-semibold text-black dark:text-white">{value}</p>
-    </div>
+    <DataTable
+      rows={buyers}
+      columns={columns}
+      rowKey={(b) => `${b.order_id}-${b.quantity}-${b.total_price}`}
+      rowHref={(b) => `/admin/orders/${b.order_id}`}
+      initialSort="date"
+      initialDir="desc"
+      search={buyers.length > 10 ? { fields: (b) => [b.customer_name, b.customer_phone, b.order_number], placeholder: "Search buyers" } : undefined}
+      header={
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pt-4 sm:px-5">
+          <h2 className="text-[15px] font-medium text-fg">Who bought this</h2>
+          <p className="text-[13px] text-fg-3">
+            {unitsSold} sold to {distinctBuyers} {distinctBuyers === 1 ? "person" : "people"} · <Amount value={revenue} currency={currency} className="text-fg-2" />
+          </p>
+        </div>
+      }
+      empty={<p className="px-6 py-10 text-center text-[13px] text-fg-3">Nobody has bought this yet</p>}
+    />
   );
 }

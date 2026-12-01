@@ -39,14 +39,14 @@ export function DeleteOrderButton({ orderId, orderNumber }: { orderId: string; o
       <button
         onClick={() => setOpen(true)}
         title="Delete order"
-        className="grid h-9 w-9 place-items-center rounded-lg border border-black/10 text-red-500 transition hover:bg-red-500/10 dark:border-white/10"
+        className="grid h-9 w-9 place-items-center rounded-lg border text-danger transition-colors hover:bg-danger/10 border-line"
       >
         <Trash2 className="h-4 w-4" />
       </button>
 
       <Modal open={open} onClose={() => setOpen(false)} title="Delete order?">
-        <p className="mb-4 text-sm text-gray-300">
-          This permanently deletes order <span className="font-semibold text-white">{orderNumber}</span> and its
+        <p className="mb-4 text-sm text-fg">
+          This permanently deletes order <span className="font-medium text-fg">{orderNumber}</span> and its
           items. Any stock it was holding is returned to inventory. This cannot be undone.
         </p>
         <div className="flex justify-end gap-2">

@@ -1,33 +1,18 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-  PieChart,
-  Pie,
-  Cell,
-  Legend,
-} from "recharts";
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell } from "recharts";
 import Link from "next/link";
 import { Download, ChevronRight } from "lucide-react";
-import { StatCard, AdminCard } from "@/components/admin/StatCard";
 import { CategoryPie } from "@/components/admin/CategoryPie";
-import { compactNumber, tooltipStyle } from "@/components/admin/chart-theme";
+import { CHART, compactNumber, tooltipStyle } from "@/components/admin/chart-theme";
 import { Button } from "@/components/ui/button";
-import { DatePicker } from "@/components/ui/date-picker";
-import { Pagination, usePagination } from "@/components/ui/pagination";
-import { TableToolbar, SortHeader } from "@/components/admin/TableControls";
-import { useTableControls, byText, byNum } from "@/lib/hooks/useTableControls";
+import { Panel, Stat, StatGrid, Leader, Receipt, ReceiptRule, Amount } from "@/components/admin/kit";
+import { DataTable, DateRange, Segmented, type Column } from "@/components/admin/DataTable";
+import { byText, byNum } from "@/lib/hooks/useTableControls";
 import { formatCurrency, istDateString, paymentSplit } from "@/lib/utils/formatters";
 import { distributeProfit } from "@/lib/utils/shareholders";
 import { rootCategoryId } from "@/lib/utils/categories";
-import { cn } from "@/lib/utils/cn";
 import { usePersistentState } from "@/lib/hooks/usePersistentState";
 import type { CreditSources } from "@/lib/utils/income";
 import { NO_CASH_DRIFT, type CashDrift } from "@/lib/utils/cash-drift";
@@ -60,13 +45,7 @@ interface ReportOrder {
 const tabs = ["Sales", "Profit", "Inventory"] as const;
 type Tab = (typeof tabs)[number];
 
-const INCOME_COLORS: Record<string, string> = {
-  Cash: "#10b981",
-  UPI: "#3b82f6",
-  "Bank Transfer": "#f59e0b",
-  "Wallet/Credit": "#a3e635",
-  Other: "#6b7280",
-};
+
 
 export function ReportsView({
   orders,
@@ -80,6 +59,7 @@ export function ReportsView({
   transfers = [],
   creditSources = { byOrder: {}, fallback: { cash: 0, upi: 0, bank: 0, other: 1 } },
   cashDrift = NO_CASH_DRIFT,
+  seasonStartDay = null,
 }: {
   orders: ReportOrder[];
   products: Product[];
@@ -98,6 +78,8 @@ export function ReportsView({
   creditSources?: CreditSources;
   /** Cash paid out against UPI/bank-funded credit that no Income Transfer covers yet. */
   cashDrift?: CashDrift;
+  /** Current season's first day (IST) — the default start of the range. */
+  seasonStartDay?: string | null;
 }) {
   const currency = settings.currency_symbol ?? "₹";
   const [tab, setTab] = useState<Tab>("Sales");
@@ -111,6 +93,7 @@ export function ReportsView({
   // Default the range to start at the very first sale on record (so it always
   // covers all history), falling back to 29 days ago when there are no orders.
   const [from, setFrom] = useState(() => {
+    if (seasonStartDay) return seasonStartDay;
     let earliest = "";
     for (const o of orders) {
       const day = istDateString(o.created_at);
@@ -125,7 +108,7 @@ export function ReportsView({
   const [to, setTo] = useState(istDateString());
 
   const catName = useMemo(
-    () => new Map(categories.map((c) => [c.id, `${c.icon} ${c.name}`])),
+    () => new Map(categories.map((c) => [c.id, c.name])),
     [categories]
   );
   const parentById = useMemo(
@@ -207,17 +190,6 @@ export function ReportsView({
   }, [validOrders, transfers, inRange, creditSources]);
 
   const shownIncome = incomeView === "source" ? incomeBySource : income;
-  const incomePie = useMemo(
-    () =>
-      [
-        { name: "Cash", value: shownIncome.cash },
-        { name: "UPI", value: shownIncome.upi },
-        { name: "Bank Transfer", value: shownIncome.bank },
-        { name: "Wallet/Credit", value: shownIncome.credit },
-        { name: "Other", value: shownIncome.other },
-      ].filter((d) => d.value > 0),
-    [shownIncome]
-  );
 
   const dailySeries = useMemo(() => {
     const map = new Map<string, { revenue: number; orders: number }>();
@@ -291,18 +263,6 @@ export function ReportsView({
     () => productAgg.map((p) => ({ ...p, profit: p.revenue - p.cost })),
     [productAgg]
   );
-  const pfCtl = useTableControls(profitRows, {
-    searchFields: (p) => [p.name],
-    sorters: {
-      name: byText((p) => p.name),
-      revenue: byNum((p) => p.revenue),
-      cost: byNum((p) => p.cost),
-      profit: byNum((p) => p.profit),
-    },
-    initialSort: "profit",
-    initialDir: "desc",
-  });
-  const pfPag = usePagination(pfCtl.rows);
 
   // ---- Inventory ----
   const stockValue = products.reduce((s, p) => s + p.current_stock * Number(p.cost_price), 0);
@@ -321,19 +281,6 @@ export function ReportsView({
       })),
     [products]
   );
-  const invCtl = useTableControls(stockRows, {
-    searchFields: (p) => [p.name],
-    sorters: {
-      name: byText((p) => p.name),
-      stock: byNum((p) => p.stock),
-      min: byNum((p) => p.min),
-      cost: byNum((p) => p.cost),
-      value: byNum((p) => p.value),
-    },
-    initialSort: "name",
-    initialDir: "asc",
-  });
-  const invPag = usePagination(invCtl.rows);
 
   function exportCSV() {
     const rows = [
@@ -350,348 +297,242 @@ export function ReportsView({
     URL.revokeObjectURL(url);
   }
 
+  const bestDay = dailySeries.reduce((m, d) => Math.max(m, d.revenue), 0);
+  const incomeRows = [
+    { name: "Cash", value: shownIncome.cash },
+    { name: "UPI", value: shownIncome.upi },
+    { name: "Wallet credit", value: shownIncome.credit },
+    { name: "Bank transfer", value: shownIncome.bank },
+    { name: "Other", value: shownIncome.other },
+  ].filter((r) => r.value > 0.004);
+
+  const profitCols: Column<(typeof profitRows)[number]>[] = [
+    { key: "name", header: "Product", sort: byText((p) => p.name), mobile: "title", cell: (p) => <span className="text-fg">{p.name}</span> },
+    { key: "qty", header: "Sold", align: "right", sort: byNum((p) => p.qty), defaultDir: "desc", mobile: "meta", mobileLabel: "Sold", cell: (p) => <span className="font-mono text-fg-2">{p.qty}</span> },
+    { key: "revenue", header: "Revenue", align: "right", sort: byNum((p) => p.revenue), defaultDir: "desc", mobile: "meta", mobileLabel: "Revenue", cell: (p) => <Amount value={p.revenue} currency={currency} className="text-fg-2" /> },
+    { key: "cost", header: "Cost", align: "right", sort: byNum((p) => p.cost), defaultDir: "desc", hideBelow: "lg", mobile: false, cell: (p) => <Amount value={p.cost} currency={currency} className="text-fg-3" /> },
+    {
+      key: "profit",
+      header: "Profit",
+      align: "right",
+      sort: byNum((p) => p.profit),
+      defaultDir: "desc",
+      mobile: "value",
+      cell: (p) => <Amount value={p.profit} currency={currency} className={p.profit < 0 ? "text-danger" : "text-fg"} />,
+    },
+  ];
+  const stockCols: Column<(typeof stockRows)[number]>[] = [
+    { key: "name", header: "Product", sort: byText((p) => p.name), mobile: "title", cell: (p) => <span className="text-fg">{p.name}</span> },
+    {
+      key: "stock",
+      header: "Stock",
+      align: "right",
+      sort: byNum((p) => p.stock),
+      defaultDir: "desc",
+      mobile: "meta",
+      mobileLabel: "Stock",
+      cell: (p) => <span className={`font-mono ${p.stock <= 0 ? "text-danger" : p.stock <= p.min ? "text-warn" : "text-fg"}`}>{p.stock}</span>,
+    },
+    { key: "min", header: "Minimum", align: "right", sort: byNum((p) => p.min), defaultDir: "desc", hideBelow: "lg", mobile: false, cell: (p) => <span className="font-mono text-fg-3">{p.min}</span> },
+    { key: "cost", header: "Unit cost", align: "right", sort: byNum((p) => p.cost), defaultDir: "desc", hideBelow: "lg", mobile: false, cell: (p) => <Amount value={p.cost} currency={currency} className="text-fg-2" /> },
+    { key: "value", header: "Value", align: "right", sort: byNum((p) => p.value), defaultDir: "desc", mobile: "value", cell: (p) => <Amount value={p.value} currency={currency} /> },
+  ];
+
   return (
-    <div>
-      <div className="mb-4 flex flex-col items-center gap-3 lg:flex-row lg:justify-between">
-        {/* Tabs scroll sideways on a phone instead of squeezing off-screen. */}
-        <div className="no-scrollbar -mx-1 flex w-full justify-start gap-2 overflow-x-auto px-1 lg:w-auto lg:justify-center">
-          {tabs.map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={`shrink-0 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition ${
-                tab === t ? "bg-white text-black" : "bg-[#1a1a1a] text-gray-400 hover:text-white"
-              }`}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-        <div className="flex w-full items-center justify-center gap-2 lg:w-auto">
-          <DatePicker value={from} onChange={setFrom} className="min-w-0 flex-1 sm:w-40 sm:flex-none" />
-          <span className="shrink-0 text-white/40">→</span>
-          <DatePicker value={to} onChange={setTo} className="min-w-0 flex-1 sm:w-40 sm:flex-none" />
-        </div>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Segmented value={tab} onChange={setTab} options={tabs.map((t) => ({ value: t, label: t }))} />
+        <DateRange from={from} to={to} onFrom={setFrom} onTo={setTo} />
       </div>
 
       {tab === "Sales" && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label="Total Orders" value={validOrders.length} />
-            <StatCard label="Revenue" value={formatCurrency(totalRevenue, currency)} />
-            <StatCard label="Items Sold" value={totalItems} />
-            <StatCard label="Avg Order Value" value={formatCurrency(aov, currency)} />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label="Cash Income" value={formatCurrency(income.cash, currency)} />
-            <StatCard label="UPI Income" value={formatCurrency(income.upi, currency)} />
-            <StatCard label="Wallet/Credit" value={formatCurrency(income.credit, currency)} hint="Paid from store credit" />
-            <StatCard label="Bank / Other" value={formatCurrency(income.bank + income.other, currency)} />
-          </div>
+        <>
+          <StatGrid cols={4}>
+            <Stat label="Revenue" value={formatCurrency(Math.round(totalRevenue), currency)} hint={`${validOrders.length} orders`} emphasis />
+            <Stat label="Average order" value={formatCurrency(Math.round(aov), currency)} />
+            <Stat label="Items sold" value={totalItems.toLocaleString("en-IN")} />
+            <Stat label="Cash and UPI in" value={formatCurrency(Math.round(income.cash + income.upi), currency)} hint={`${formatCurrency(Math.round(income.credit), currency)} paid from wallets`} />
+          </StatGrid>
 
           <CashDriftAlert drift={cashDrift} currency={currency} />
 
-          <AdminCard
-            title="Income by Payment Method"
-            action={
-              <div className="flex rounded-lg border border-black/10 p-0.5 text-xs dark:border-white/10">
-                {(
-                  [
-                    ["paid", "As paid"],
-                    ["source", "By source"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    onClick={() => setIncomeView(key)}
-                    className={`rounded-md px-2.5 py-1 font-medium transition ${
-                      incomeView === key
-                        ? "bg-yellow-400 text-black"
-                        : "text-stone-500 hover:text-stone-800 dark:hover:text-stone-200"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            }
-          >
-            {incomeView === "source" && (
-              <p className="mb-3 text-xs text-stone-500 dark:text-stone-400">
-                Wallet spend is counted against the cash/UPI that funded it, so it has no slice of
-                its own. Totals match the “As paid” view.
-              </p>
-            )}
-            {incomePie.length === 0 ? (
-              <p className="py-10 text-center text-sm text-gray-500">No income in range.</p>
-            ) : (
-              <div className="grid items-center gap-4 sm:grid-cols-2">
-                <ResponsiveContainer width="100%" height={220}>
-                  <PieChart>
-                    <Pie data={incomePie} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={70}>
-                      {incomePie.map((d) => (
-                        <Cell key={d.name} fill={INCOME_COLORS[d.name] ?? "#8b5cf6"} />
-                      ))}
-                    </Pie>
-                    <Tooltip contentStyle={tooltipStyle} formatter={(v) => formatCurrency(Number(v), currency)} />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="space-y-2 text-sm">
-                  <Line label="Cash" value={formatCurrency(shownIncome.cash, currency)} />
-                  <Line label="UPI" value={formatCurrency(shownIncome.upi, currency)} />
-                  {shownIncome.credit > 0 && (
-                    <Line label="Wallet/Credit" value={formatCurrency(shownIncome.credit, currency)} />
-                  )}
-                  {shownIncome.bank > 0 && (
-                    <Line label="Bank Transfer" value={formatCurrency(shownIncome.bank, currency)} />
-                  )}
-                  {shownIncome.other > 0 && (
-                    <Line label="Other" value={formatCurrency(shownIncome.other, currency)} />
-                  )}
-                </div>
-              </div>
-            )}
-          </AdminCard>
-
-          <MethodTransfers transfers={transfers} currency={currency} />
-
-          <AdminCard
-            title="Daily Sales"
-            action={
-              <Button size="sm" variant="outline" onClick={exportCSV} className="border-[#333] text-gray-300">
-                <Download className="h-4 w-4" /> CSV
+          <Panel
+            title="Daily sales"
+            description={bestDay > 0 ? `Best day ${formatCurrency(bestDay, currency)}` : undefined}
+            actions={
+              <Button size="sm" variant="outline" onClick={exportCSV}>
+                <Download /> CSV
               </Button>
             }
           >
             {dailySeries.length === 0 ? (
-              <p className="py-10 text-center text-sm text-gray-500">No sales in range.</p>
+              <p className="py-10 text-center text-[13px] text-fg-3">No sales in this range</p>
             ) : (
               <ResponsiveContainer width="100%" height={260}>
-                <BarChart data={dailySeries} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#222" />
-                  <XAxis dataKey="date" stroke="#666" fontSize={11} />
-                  <YAxis stroke="#666" fontSize={11} tickFormatter={compactNumber} width={48} />
-                  <Tooltip contentStyle={tooltipStyle} formatter={(v) => formatCurrency(Number(v), currency)} />
-                  <Bar dataKey="revenue" fill="#6366f1" radius={[4, 4, 0, 0]} name="Revenue" />
+                <BarChart data={dailySeries} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
+                  <CartesianGrid stroke={CHART.grid} vertical={false} />
+                  <XAxis dataKey="date" tick={{ fill: CHART.axis, fontSize: 11, fontFamily: CHART.font }} axisLine={false} tickLine={false} minTickGap={16} />
+                  <YAxis tick={{ fill: CHART.axis, fontSize: 11, fontFamily: CHART.font }} axisLine={false} tickLine={false} tickFormatter={compactNumber} width={44} />
+                  <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "rgba(255,255,255,0.04)" }} formatter={(v) => [formatCurrency(Number(v), currency), "Revenue"]} />
+                  <Bar dataKey="revenue" radius={[3, 3, 0, 0]} maxBarSize={28}>
+                    {dailySeries.map((d) => (
+                      <Cell key={d.date} fill={d.revenue === bestDay ? CHART.accent : "#4a4a51"} />
+                    ))}
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             )}
-          </AdminCard>
+          </Panel>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <AdminCard title="Top Selling Products">
-              <div className="-mx-1 overflow-x-auto px-1">
-                <table className="w-full min-w-[20rem] text-sm text-gray-300">
-                  <thead>
-                    <tr className="whitespace-nowrap text-left text-xs text-gray-500">
-                      <th className="pb-2">Product</th>
-                      <th className="pb-2 text-right">Qty</th>
-                      <th className="pb-2 text-right">Revenue</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {topProducts.length === 0 && (
-                      <tr>
-                        <td colSpan={3} className="py-6 text-center text-gray-500">No data</td>
-                      </tr>
-                    )}
-                    {topProducts.map((p) => (
-                      <tr key={p.name} className="border-t border-[#222]">
-                        <td className="py-2 pr-3">{p.name}</td>
-                        <td className="num py-2 pl-3 text-right">{p.qty}</td>
-                        <td className="num py-2 pl-3 text-right">{formatCurrency(p.revenue, currency)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </AdminCard>
-
-            <AdminCard
-              title="Sales by Category"
-              action={
+            <Panel
+              title="Income by method"
+              description={incomeView === "source" ? "Wallet spend counted against the cash or UPI that funded it" : "As each order was paid"}
+              actions={
+                <Segmented
+                  size="sm"
+                  value={incomeView}
+                  onChange={setIncomeView}
+                  options={[
+                    { value: "paid", label: "As paid" },
+                    { value: "source", label: "By source" },
+                  ]}
+                />
+              }
+            >
+              {incomeRows.length === 0 ? (
+                <p className="py-8 text-center text-[13px] text-fg-3">No income in this range</p>
+              ) : (
+                <CategoryPie data={incomeRows} currency={currency} />
+              )}
+            </Panel>
+            <Panel
+              title="Sales by category"
+              actions={
                 hasChildren ? (
-                  <div className="flex rounded-lg border border-black/10 p-0.5 dark:border-white/15">
-                    {(["rollup", "detailed"] as const).map((mode) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() => setCatDepth(mode)}
-                        className={cn(
-                          "rounded-md px-2.5 py-1 text-xs font-medium transition",
-                          catDepth === mode
-                            ? "bg-yellow-400 text-black"
-                            : "text-black/60 hover:text-black dark:text-white/60 dark:hover:text-white"
-                        )}
-                      >
-                        {mode === "rollup" ? "Grouped" : "Detailed"}
-                      </button>
-                    ))}
-                  </div>
+                  <Segmented
+                    size="sm"
+                    value={catDepth}
+                    onChange={setCatDepth}
+                    options={[
+                      { value: "rollup", label: "Grouped" },
+                      { value: "detailed", label: "Detailed" },
+                    ]}
+                  />
                 ) : undefined
               }
             >
-              <CategoryPie data={categoryAgg} currency={currency} empty="No data" />
-            </AdminCard>
+              <CategoryPie data={categoryAgg} currency={currency} />
+            </Panel>
           </div>
-        </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Panel title="Best sellers" description="By units sold">
+              {topProducts.length === 0 ? (
+                <p className="py-8 text-center text-[13px] text-fg-3">No sales in this range</p>
+              ) : (
+                <ol className="flex flex-col gap-2">
+                  {topProducts.map((p, i) => (
+                    <li key={p.name} className="leader text-sm text-fg-2">
+                      <span className="leader-label">
+                        <span className="mr-2 font-mono text-xs text-fg-3">{i + 1}</span>
+                        {p.name}
+                      </span>
+                      <span className="leader-value text-fg">
+                        {p.qty} <span className="text-fg-3">· {formatCurrency(p.revenue, currency)}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </Panel>
+            <MethodTransfers transfers={transfers} currency={currency} />
+          </div>
+        </>
       )}
 
       {tab === "Profit" && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label="Product Revenue" value={formatCurrency(productRevenue, currency)} />
-            <StatCard label="Cost of Goods" value={formatCurrency(cogs, currency)} />
-            <StatCard label="Gross Profit" value={formatCurrency(grossProfit, currency)} hint="Revenue − COGS" />
-            <StatCard label="Net Profit" value={formatCurrency(netProfit, currency)} hint="+ admin delivery" />
-          </div>
+        <>
+          <StatGrid cols={4}>
+            <Stat label="Net profit" value={formatCurrency(Math.round(netProfit), currency)} hint="Item margin plus the shop's delivery share" emphasis />
+            <Stat label="Gross profit" value={formatCurrency(Math.round(grossProfit), currency)} hint="Product revenue minus cost" />
+            <Stat label="Product revenue" value={formatCurrency(Math.round(productRevenue), currency)} />
+            <Stat label="Cost of goods sold" value={formatCurrency(Math.round(cogs), currency)} />
+          </StatGrid>
 
           <div className="grid gap-4 lg:grid-cols-3">
-            <AdminCard title="Delivery Earnings">
-              <div className="space-y-2 text-sm">
-                <Line label="Total delivery fees" value={formatCurrency(deliveryTotals.fee, currency)} />
-                <Line label="Delivery persons earned" value={formatCurrency(deliveryTotals.person, currency)} />
-                <Line label="Shop (admin share)" value={formatCurrency(deliveryTotals.admin, currency)} />
-              </div>
-            </AdminCard>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-2">
-              <AdminCard title="Purchase Cost" className="stat-card">
-                <p className="stat-value font-bold text-white">{formatCurrency(purchaseCost, currency)}</p>
-                <p className="mt-1 break-words text-xs text-gray-500">{rangePurchases.length} purchase records</p>
-              </AdminCard>
-              <Link href="/admin/shareholders" className="block">
-                <AdminCard title="Shareholder Split" className="stat-card">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="stat-value font-bold text-white">{formatCurrency(profitPool, currency)}</p>
-                      <div className="mt-1 space-y-0.5 text-xs text-gray-500">
-                        {profitSplit.map((sh) => (
-                          <p key={sh.id} className="break-words">
-                            · {sh.name} {Number(sh.share_percent)}% — {formatCurrency(sh.amount, currency)}
-                          </p>
-                        ))}
-                        <p>· outstanding, unsettled</p>
-                      </div>
-                    </div>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-gray-500" />
-                  </div>
-                </AdminCard>
-              </Link>
-            </div>
+            <Panel title="Profit">
+              <Receipt>
+                <Leader label="Product revenue" value={<Amount value={productRevenue} currency={currency} />} />
+                <Leader label="Cost of goods" value={<Amount value={-cogs} currency={currency} />} />
+                <ReceiptRule />
+                <Leader label="Gross profit" value={<Amount value={grossProfit} currency={currency} />} />
+                <Leader label="Shop's delivery share" value={<Amount value={deliveryTotals.admin} currency={currency} />} tone={deliveryTotals.admin < 0 ? "danger" : undefined} />
+                <ReceiptRule />
+                <Leader strong label="Net profit" value={<Amount value={netProfit} currency={currency} />} />
+              </Receipt>
+            </Panel>
+            <Panel title="Delivery">
+              <Receipt>
+                <Leader label="Fees charged" value={<Amount value={deliveryTotals.fee} currency={currency} />} />
+                <Leader label="Paid to partners" value={<Amount value={deliveryTotals.person} currency={currency} />} />
+                <Leader strong label="Shop keeps" value={<Amount value={deliveryTotals.admin} currency={currency} />} />
+              </Receipt>
+              <p className="mt-4 text-xs text-fg-3">
+                Stock bought in this range: <Amount value={purchaseCost} currency={currency} className="text-fg-2" /> over {rangePurchases.length} lines
+              </p>
+            </Panel>
+            <Panel
+              title="Owed to shareholders"
+              actions={
+                <Link href="/admin/shareholders" className="inline-flex items-center gap-1 text-[13px] text-fg-3 hover:text-fg">
+                  Pay out <ChevronRight className="size-3.5" />
+                </Link>
+              }
+            >
+              <Receipt>
+                {profitSplit.map((sh) => (
+                  <Leader key={sh.id} label={`${sh.name} · ${Number(sh.share_percent)}%`} value={<Amount value={sh.amount} currency={currency} />} />
+                ))}
+                <ReceiptRule />
+                <Leader strong label="Unpaid profit" value={<Amount value={profitPool} currency={currency} />} />
+              </Receipt>
+            </Panel>
           </div>
 
-          <AdminCard title="Profit / Loss per Product">
-            <TableToolbar
-              query={pfCtl.query}
-              onQuery={pfCtl.setQuery}
-              placeholder="Search product…"
-              showDateRange={false}
-            />
-            <div className="-mx-1 overflow-x-auto px-1">
-              <table className="w-full min-w-[30rem] text-sm text-gray-300">
-                <thead>
-                  <tr className="whitespace-nowrap text-left text-xs text-gray-500">
-                    <SortHeader label="Product" sortKey="name" activeKey={pfCtl.sortKey} dir={pfCtl.dir} onSort={pfCtl.toggleSort} className="!p-0 !pb-2" />
-                    <SortHeader label="Revenue" sortKey="revenue" activeKey={pfCtl.sortKey} dir={pfCtl.dir} onSort={pfCtl.toggleSort} className="!p-0 !pb-2 text-right" defaultDir="desc" />
-                    <SortHeader label="Cost" sortKey="cost" activeKey={pfCtl.sortKey} dir={pfCtl.dir} onSort={pfCtl.toggleSort} className="!p-0 !pb-2 text-right" defaultDir="desc" />
-                    <SortHeader label="Profit" sortKey="profit" activeKey={pfCtl.sortKey} dir={pfCtl.dir} onSort={pfCtl.toggleSort} className="!p-0 !pb-2 text-right" defaultDir="desc" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {pfPag.pageItems.length === 0 && (
-                    <tr><td colSpan={4} className="py-6 text-center text-gray-500">No data</td></tr>
-                  )}
-                  {pfPag.pageItems.map((p) => (
-                    <tr key={p.name} className="border-t border-[#222]">
-                      <td className="py-2 pr-3">{p.name}</td>
-                      <td className="num py-2 pl-3 text-right">{formatCurrency(p.revenue, currency)}</td>
-                      <td className="num py-2 pl-3 text-right">{formatCurrency(p.cost, currency)}</td>
-                      <td className={`num py-2 pl-3 text-right font-medium ${p.profit >= 0 ? "text-green-400" : "text-red-400"}`}>
-                        {formatCurrency(p.profit, currency)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <Pagination
-              page={pfPag.page}
-              totalPages={pfPag.totalPages}
-              perPage={pfPag.perPage}
-              total={pfPag.total}
-              onPage={pfPag.setPage}
-              onPerPage={pfPag.setPerPage}
-            />
-          </AdminCard>
-        </div>
+          <DataTable
+            rows={profitRows}
+            columns={profitCols}
+            rowKey={(p) => p.name}
+            persistKey="admin:reports:profit"
+            initialSort="profit"
+            initialDir="desc"
+            search={{ fields: (p) => [p.name], placeholder: "Search products" }}
+            header={<div className="px-4 pt-4 text-[15px] font-medium text-fg sm:px-5">Profit by product</div>}
+          />
+        </>
       )}
 
       {tab === "Inventory" && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-            <StatCard label="Total Products" value={products.length} />
-            <StatCard label="Low Stock Items" value={lowStock.length} />
-            <StatCard label="Stock Value (cost)" value={formatCurrency(stockValue, currency)} />
-          </div>
-
-          <AdminCard title="Current Stock Levels">
-            <TableToolbar
-              query={invCtl.query}
-              onQuery={invCtl.setQuery}
-              placeholder="Search product…"
-              showDateRange={false}
-            />
-            <div className="-mx-1 overflow-x-auto px-1">
-              <table className="w-full min-w-[34rem] text-sm text-gray-300">
-                <thead>
-                  <tr className="whitespace-nowrap text-left text-xs text-gray-500">
-                    <SortHeader label="Product" sortKey="name" activeKey={invCtl.sortKey} dir={invCtl.dir} onSort={invCtl.toggleSort} className="!p-0 !pb-2" />
-                    <SortHeader label="Stock" sortKey="stock" activeKey={invCtl.sortKey} dir={invCtl.dir} onSort={invCtl.toggleSort} className="!p-0 !pb-2 text-right" defaultDir="desc" />
-                    <SortHeader label="Min" sortKey="min" activeKey={invCtl.sortKey} dir={invCtl.dir} onSort={invCtl.toggleSort} className="!p-0 !pb-2 text-right" defaultDir="desc" />
-                    <SortHeader label="Cost" sortKey="cost" activeKey={invCtl.sortKey} dir={invCtl.dir} onSort={invCtl.toggleSort} className="!p-0 !pb-2 text-right" defaultDir="desc" />
-                    <SortHeader label="Stock Value" sortKey="value" activeKey={invCtl.sortKey} dir={invCtl.dir} onSort={invCtl.toggleSort} className="!p-0 !pb-2 text-right" defaultDir="desc" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {invPag.pageItems.length === 0 && (
-                    <tr><td colSpan={5} className="py-6 text-center text-gray-500">No products</td></tr>
-                  )}
-                  {invPag.pageItems.map((p) => (
-                    <tr key={p.id} className="border-t border-[#222]">
-                      <td className="py-2 pr-3">{p.name}</td>
-                      <td className={`num py-2 pl-3 text-right font-medium ${p.stock <= 0 ? "text-red-400" : p.stock <= p.min ? "text-amber-400" : "text-green-400"}`}>
-                        {p.stock}
-                      </td>
-                      <td className="num py-2 pl-3 text-right text-gray-500">{p.min}</td>
-                      <td className="num py-2 pl-3 text-right">{formatCurrency(p.cost, currency)}</td>
-                      <td className="num py-2 pl-3 text-right">{formatCurrency(p.value, currency)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <Pagination
-              page={invPag.page}
-              totalPages={invPag.totalPages}
-              perPage={invPag.perPage}
-              total={invPag.total}
-              onPage={invPag.setPage}
-              onPerPage={invPag.setPerPage}
-            />
-          </AdminCard>
-        </div>
+        <>
+          <StatGrid cols={3}>
+            <Stat label="Stock value" value={formatCurrency(Math.round(stockValue), currency)} hint="At cost" emphasis />
+            <Stat label="Products" value={products.length} />
+            <Stat label="At or below minimum" value={lowStock.length} tone={lowStock.length ? "warn" : undefined} href="/admin/products?stock=low" />
+          </StatGrid>
+          <DataTable
+            rows={stockRows}
+            columns={stockCols}
+            rowKey={(p) => p.id}
+            rowHref={(p) => `/admin/products/${p.id}`}
+            persistKey="admin:reports:stock"
+            initialSort="value"
+            initialDir="desc"
+            search={{ fields: (p) => [p.name], placeholder: "Search products" }}
+            header={<div className="px-4 pt-4 text-[15px] font-medium text-fg sm:px-5">Stock levels</div>}
+          />
+        </>
       )}
-    </div>
-  );
-}
-
-function Line({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="num-row text-gray-400">
-      <span>{label}</span>
-      <span className="text-white">{value}</span>
     </div>
   );
 }

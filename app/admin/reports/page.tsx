@@ -1,7 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/paginate";
-import { getSettings } from "@/lib/supabase/queries";
-import { PageHeader } from "@/components/admin/StatCard";
+import { getCurrentSeason, getSettings } from "@/lib/supabase/queries";
+import { Page, PageHeader } from "@/components/admin/kit";
+import { istDateString } from "@/lib/utils/formatters";
 import { ReportsView } from "@/components/admin/ReportsView";
 import { buildCreditSources, type LedgerRow } from "@/lib/utils/income";
 import { computeCashDrift } from "@/lib/utils/cash-drift";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ReportsPage() {
   const supabase = await createClient();
-  const settings = await getSettings();
+  const [settings, season] = await Promise.all([getSettings(), getCurrentSeason()]);
 
   // `orders`, `purchases` and `wallet_transactions` are the ledger-sized tables
   // here — every figure on this page is a sum over all of them, so they go
@@ -87,11 +88,24 @@ export default async function ReportsPage() {
       carryById[s.shareholder_id] = Number(s.carry_forward ?? 0);
     }
   }
+  // Profit before the season start was already shared out.
+  if (season) {
+    for (const sh of (shareholders as Shareholder[]) ?? []) {
+      if (!cutoffById[sh.id] || season.started_at > cutoffById[sh.id]) {
+        cutoffById[sh.id] = season.started_at;
+        carryById[sh.id] = 0;
+      }
+    }
+  }
 
   return (
-    <div>
-      <PageHeader title="Reports" subtitle="Sales, profit & inventory analytics" />
+    <Page>
+      <PageHeader
+        title="Reports"
+        description={season ? `Sales, profit and stock. The range starts at ${season.name}; change it with the dates` : "Sales, profit and stock for any date range"}
+      />
       <ReportsView
+        seasonStartDay={season ? istDateString(season.started_at) : null}
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         orders={orders as any}
         products={(products as Product[]) ?? []}
@@ -105,6 +119,6 @@ export default async function ReportsPage() {
         creditSources={creditSources}
         cashDrift={cashDrift}
       />
-    </div>
+    </Page>
   );
 }

@@ -38,6 +38,7 @@ export function Pagination({
   onPage,
   onPerPage,
   pageSizes = PAGE_SIZES,
+  className,
 }: {
   page: number;
   totalPages: number;
@@ -46,20 +47,22 @@ export function Pagination({
   onPage: (p: number) => void;
   onPerPage: (n: number) => void;
   pageSizes?: number[];
+  className?: string;
 }) {
   if (total === 0) return null;
   const start = (page - 1) * perPage + 1;
   const end = Math.min(total, page * perPage);
+  const stepBtn =
+    "focus-ring grid size-8 place-items-center rounded-control text-fg-2 transition-colors hover:enabled:bg-surface-3 hover:enabled:text-fg disabled:opacity-35";
 
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-black/60 dark:text-white/60">
-      <div className="flex items-center gap-2">
-        <span className="sm:hidden">Rows</span>
-        <span className="hidden sm:inline">Rows per page</span>
+    <div className={`flex flex-wrap items-center justify-between gap-3 text-[13px] text-fg-3 ${className ?? "mt-3"}`}>
+      <label className="flex items-center gap-2">
+        <span>Rows</span>
         <select
           value={perPage}
           onChange={(e) => onPerPage(Number(e.target.value))}
-          className="h-8 rounded-lg border border-black/15 bg-white px-2 text-sm text-black focus:border-yellow-400 focus:outline-none dark:border-white/15 dark:bg-black dark:text-white"
+          className="focus-ring h-8 rounded-control border border-line-2 bg-surface-2 px-2 text-[13px] text-fg"
         >
           {pageSizes.map((s) => (
             <option key={s} value={s}>
@@ -67,29 +70,17 @@ export function Pagination({
             </option>
           ))}
         </select>
-      </div>
-      <div className="flex items-center gap-3">
-        <span>
+      </label>
+      <div className="flex items-center gap-2">
+        <span className="font-mono tabular-nums">
           {start}–{end} of {total}
         </span>
-        <div className="flex gap-1">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => onPage(page - 1)}
-            className="grid h-8 w-8 place-items-center rounded-lg border border-black/15 disabled:opacity-40 hover:enabled:bg-yellow-400 hover:enabled:text-black dark:border-white/15"
-            aria-label="Previous page"
-          >
-            <ChevronLeft className="h-4 w-4" />
+        <div className="flex">
+          <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)} className={stepBtn} aria-label="Previous page">
+            <ChevronLeft className="size-4" />
           </button>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => onPage(page + 1)}
-            className="grid h-8 w-8 place-items-center rounded-lg border border-black/15 disabled:opacity-40 hover:enabled:bg-yellow-400 hover:enabled:text-black dark:border-white/15"
-            aria-label="Next page"
-          >
-            <ChevronRight className="h-4 w-4" />
+          <button type="button" disabled={page >= totalPages} onClick={() => onPage(page + 1)} className={stepBtn} aria-label="Next page">
+            <ChevronRight className="size-4" />
           </button>
         </div>
       </div>

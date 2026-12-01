@@ -1,78 +1,78 @@
 "use client";
 
-import Link from "next/link";
 import { OrderStatusBadge } from "@/components/store/OrderStatusBadge";
-import { Pagination, usePagination } from "@/components/ui/pagination";
-import { formatCurrency, formatDateTime, formatPaymentMethod } from "@/lib/utils/formatters";
+import { Badge } from "@/components/ui/badge";
+import { Amount } from "@/components/admin/kit";
+import { DataTable, type Column } from "@/components/admin/DataTable";
+import { byDate, byNum } from "@/lib/hooks/useTableControls";
+import { formatDateTime, paymentMethodLabel } from "@/lib/utils/formatters";
 import type { Order } from "@/lib/types";
 
+/** Money still owed on an order (paid and cancelled owe nothing). */
+export const orderBalance = (o: Pick<Order, "payment_status" | "status" | "total_amount" | "amount_paid">) =>
+  o.payment_status === "paid" || o.status === "cancelled" ? 0 : Math.max(Number(o.total_amount) - Number(o.amount_paid ?? 0), 0);
+
 /**
- * Paginated list of a single user's (or customer's) orders, newest first.
- * `backTo` is the page being viewed from — passed along so the order detail's
- * back link returns here instead of the full orders list.
+ * One person's orders, newest first. `backTo` is the page being viewed, passed
+ * along so the order page's back link returns here.
  */
 export function UserOrdersTable({
   orders,
   currency,
-  emptyText = "This user has no orders yet.",
+  emptyText = "No orders yet",
   backTo,
+  title = "Orders",
 }: {
   orders: Order[];
   currency: string;
   emptyText?: string;
   backTo?: string;
+  title?: string;
 }) {
-  const orderHref = (orderId: string) =>
-    backTo ? `/admin/orders/${orderId}?from=${encodeURIComponent(backTo)}` : `/admin/orders/${orderId}`;
-  const { page, setPage, perPage, setPerPage, total, totalPages, pageItems } = usePagination(orders, 10);
-
-  if (orders.length === 0) {
-    return <p className="text-sm text-black/50 dark:text-white/50">{emptyText}</p>;
-  }
-
+  const href = (id: string) => (backTo ? `/admin/orders/${id}?from=${encodeURIComponent(backTo)}` : `/admin/orders/${id}`);
+  const columns: Column<Order>[] = [
+    {
+      key: "order",
+      header: "Order",
+      sort: byDate((o) => o.created_at),
+      defaultDir: "desc",
+      mobile: "title",
+      cell: (o) => (
+        <div>
+          <p className="font-mono text-[13px] text-fg">{o.order_number}</p>
+          <p className="text-xs text-fg-3">{formatDateTime(o.created_at)}</p>
+        </div>
+      ),
+    },
+    { key: "status", header: "Status", mobile: "badge", cell: (o) => <OrderStatusBadge status={o.status} type={o.order_type} /> },
+    {
+      key: "pay",
+      header: "Payment",
+      mobile: "badge",
+      cell: (o) => {
+        const due = orderBalance(o);
+        return (
+          <span className="inline-flex items-center gap-2">
+            <span className="text-[13px] text-fg-2">{paymentMethodLabel(o.payment_method)}</span>
+            {o.status !== "cancelled" &&
+              (due > 0 ? <Badge tone="warn">{o.payment_status === "partial" ? "Part paid" : "Unpaid"}</Badge> : <Badge tone="ok">Paid</Badge>)}
+          </span>
+        );
+      },
+    },
+    { key: "total", header: "Total", align: "right", sort: byNum((o) => o.total_amount), defaultDir: "desc", mobile: "value", cell: (o) => <Amount value={Number(o.total_amount)} currency={currency} /> },
+  ];
   return (
-    <>
-      <div className="overflow-x-auto rounded-lg border border-black/15 dark:border-white/15">
-        <table className="w-full min-w-[42rem] text-sm">
-          <thead>
-            <tr className="border-b border-black/10 text-left text-xs text-black/50 dark:border-white/10 dark:text-white/50">
-              <th className="p-3">Order</th>
-              <th className="p-3">Type</th>
-              <th className="p-3">Payment</th>
-              <th className="p-3">Total</th>
-              <th className="p-3">Status</th>
-              <th className="p-3">Date</th>
-            </tr>
-          </thead>
-          <tbody className="text-black/75 dark:text-white/75">
-            {pageItems.map((o) => (
-              <tr key={o.id} className="border-b border-black/10 last:border-0 hover:bg-yellow-400/10 dark:border-white/10">
-                <td className="p-3">
-                  <Link href={orderHref(o.id)} className="font-medium text-black underline decoration-yellow-400 underline-offset-4 dark:text-white">
-                    {o.order_number}
-                  </Link>
-                </td>
-                <td className="p-3 capitalize">{o.order_type}</td>
-                <td className="p-3 whitespace-nowrap text-xs text-black/60 dark:text-white/60">
-                  {formatPaymentMethod(o, currency)} · {o.payment_status}
-                </td>
-                <td className="num p-3">{formatCurrency(o.total_amount, currency)}</td>
-                <td className="p-3"><OrderStatusBadge status={o.status} /></td>
-                <td className="p-3 whitespace-nowrap text-xs text-black/50 dark:text-white/50">{formatDateTime(o.created_at)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <Pagination
-        page={page}
-        totalPages={totalPages}
-        perPage={perPage}
-        total={total}
-        onPage={setPage}
-        onPerPage={setPerPage}
-        pageSizes={[10, 20, 50]}
-      />
-    </>
+    <DataTable
+      rows={orders}
+      columns={columns}
+      rowKey={(o) => o.id}
+      rowHref={(o) => href(o.id)}
+      initialSort="order"
+      initialDir="desc"
+      header={<h2 className="px-4 pt-4 text-[15px] font-medium text-fg sm:px-5">{title}</h2>}
+      search={orders.length > 10 ? { fields: (o) => [o.order_number, o.invoice_number], placeholder: "Order number" } : undefined}
+      empty={<p className="px-6 py-10 text-center text-[13px] text-fg-3">{emptyText}</p>}
+    />
   );
 }

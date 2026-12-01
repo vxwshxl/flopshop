@@ -26,7 +26,7 @@ interface OffResult {
 }
 
 const inputDark =
-  "border-[#333] bg-[#0a0a0a] text-white placeholder:text-gray-600 focus:border-indigo-500";
+  "border-line-2 bg-surface-2 text-fg placeholder:text-fg-3 focus:border-accent/60";
 
 /**
  * Only same-origin paths may be redirected to after save — "//evil.com" is a
@@ -239,18 +239,18 @@ export function ProductForm({
     <form onSubmit={onSubmit} className="grid gap-4 lg:grid-cols-3">
       <div className="space-y-4 lg:col-span-2">
         <AdminCard title="Import from OpenFoodFacts">
-          <p className="mb-2 text-xs text-gray-500">
+          <p className="mb-2 text-xs text-fg-3">
             Search by product name or paste a barcode to auto-fill name, image & nutrition.
           </p>
           <div className="flex gap-2">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-3" />
               <input
                 value={offQuery}
                 onChange={(e) => setOffQuery(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), searchOff())}
                 placeholder="e.g. Maggi noodles  or  8901058000139"
-                className="h-10 w-full rounded-lg border border-[#333] bg-[#0a0a0a] pl-9 pr-3 text-sm text-white placeholder:text-gray-600 focus:border-indigo-500 focus:outline-none"
+                className="h-10 w-full rounded-lg border border-line-2 bg-surface-2 pl-9 pr-3 text-sm text-fg placeholder:text-fg-3 focus:border-accent/60 focus:outline-none"
               />
             </div>
             <Button type="button" variant="dark" loading={offLoading} onClick={() => searchOff()}>
@@ -265,17 +265,17 @@ export function ProductForm({
                   type="button"
                   key={r.code}
                   onClick={() => applyOff(r)}
-                  className="flex items-center gap-3 rounded-lg border border-[#333] bg-[#0a0a0a] p-2 text-left hover:border-indigo-500"
+                  className="flex items-center gap-3 rounded-lg border border-line-2 bg-surface-2 p-2 text-left hover:border-white/20"
                 >
-                  <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-black">
+                  <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-surface-2">
                     {r.image && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={r.image} alt={r.name} className="h-full w-full object-cover" />
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-white">{r.name}</p>
-                    <p className="truncate text-xs text-gray-500">
+                    <p className="truncate text-sm font-medium text-fg">{r.name}</p>
+                    <p className="truncate text-xs text-fg-3">
                       {[r.brand, r.quantity].filter(Boolean).join(" · ")}
                     </p>
                   </div>
@@ -288,15 +288,15 @@ export function ProductForm({
         <AdminCard title="Details">
           <div className="space-y-4">
             <div>
-              <Label className="text-gray-300">Name</Label>
+              <Label className="text-fg">Name</Label>
               <Input required value={form.name} onChange={set("name")} className={inputDark} />
             </div>
             <div>
-              <Label className="text-gray-300">Description</Label>
+              <Label className="text-fg">Description</Label>
               <Textarea value={form.description} onChange={set("description")} className={inputDark} />
             </div>
             <div>
-              <Label className="text-gray-300">Categories</Label>
+              <Label className="text-fg">Categories</Label>
               <MultiSelect
                 values={categoryIds}
                 onChange={pickCategories}
@@ -335,22 +335,22 @@ export function ProductForm({
           </div>
         </AdminCard>
 
-        <AdminCard title="Pricing & Stock">
+        <AdminCard title="Price and stock">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label className="text-gray-300">Cost price (₹)</Label>
+              <Label className="text-fg">Cost price (₹)</Label>
               <Input type="number" step="0.01" min="0" value={form.cost_price} onChange={set("cost_price")} className={inputDark} />
             </div>
             <div>
-              <Label className="text-gray-300">Selling price (₹)</Label>
+              <Label className="text-fg">Selling price (₹)</Label>
               <Input type="number" step="0.01" min="0" required value={form.selling_price} onChange={set("selling_price")} className={inputDark} />
             </div>
             <div>
-              <Label className="text-gray-300">Current stock</Label>
+              <Label className="text-fg">Current stock</Label>
               <Input type="number" min="0" value={form.current_stock} onChange={set("current_stock")} className={inputDark} />
             </div>
             <div>
-              <Label className="text-gray-300">Minimum stock</Label>
+              <Label className="text-fg">Minimum stock</Label>
               <Input type="number" min="0" value={form.minimum_stock} onChange={set("minimum_stock")} className={inputDark} />
             </div>
           </div>
@@ -363,11 +363,11 @@ export function ProductForm({
             {preview ? (
               <ImageAdjuster src={preview} value={imgPos} onChange={setImgPos} />
             ) : (
-              <div className="flex aspect-[4/5] w-full items-center justify-center rounded-xl border border-[#333] bg-[#0a0a0a] text-4xl">
+              <div className="flex aspect-[4/5] w-full items-center justify-center rounded-card border border-line-2 bg-surface-2 text-4xl">
                 📦
               </div>
             )}
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#333] px-3 py-2 text-sm text-gray-300 hover:bg-white/5">
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line-2 px-3 py-2 text-sm text-fg hover:bg-surface-2">
               <Upload className="h-4 w-4" /> Upload image
               <input type="file" accept="image/*" onChange={onFile} className="hidden" />
             </label>
@@ -375,7 +375,7 @@ export function ProductForm({
         </AdminCard>
 
         <AdminCard title="Visibility">
-          <label className="flex items-center justify-between text-sm text-gray-300">
+          <label className="flex items-center justify-between text-sm text-fg">
             Active (visible in store)
             <input
               type="checkbox"
@@ -390,7 +390,7 @@ export function ProductForm({
           {editing ? "Save changes" : backTo ? "Create & continue purchase" : "Create product"}
         </Button>
         {!editing && backTo && (
-          <p className="text-center text-xs text-gray-500">
+          <p className="text-center text-xs text-fg-3">
             You&apos;ll go back to the purchase with this product selected.
           </p>
         )}

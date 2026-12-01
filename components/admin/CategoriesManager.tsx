@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Trash2, Plus, GripVertical } from "lucide-react";
+import { Pencil, Trash2, Plus, CornerDownRight } from "lucide-react";
 import toast from "react-hot-toast";
 import { createClient } from "@/lib/supabase/client";
 import { slugify } from "@/lib/utils/formatters";
@@ -10,11 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Modal } from "@/components/ui/modal";
-import { Pagination, usePagination } from "@/components/ui/pagination";
-import { PageHeader } from "@/components/admin/StatCard";
-import { TableToolbar, SortHeader } from "@/components/admin/TableControls";
-import { TableScroll, tablePageClass, tableCardClass, stickyHead } from "@/components/admin/TableShell";
-import { useTableControls, byText, byNum } from "@/lib/hooks/useTableControls";
+import { Badge } from "@/components/ui/badge";
+import { Page, PageHeader } from "@/components/admin/kit";
+import { DataTable, type Column } from "@/components/admin/DataTable";
+import { orderCategoryTree } from "@/lib/utils/categories";
 import type { Category } from "@/lib/types";
 
 export function CategoriesManager({
@@ -37,18 +36,7 @@ export function CategoriesManager({
     is_active: true,
     parent_id: "",
   });
-  const ctl = useTableControls(categories, {
-    searchFields: (c) => [c.name, c.slug],
-    sorters: {
-      order: byNum((c) => c.sort_order),
-      name: byText((c) => c.name),
-      products: byNum((c) => counts[c.id] ?? 0),
-    },
-    initialSort: "order",
-    initialDir: "asc",
-  });
-  const { page, setPage, perPage, setPerPage, total, totalPages, pageItems } = usePagination(ctl.rows);
-
+  const tree = orderCategoryTree(categories);
   // Only top-level categories can be parents, and nothing may parent itself —
   // that keeps the tree one level deep, which is all the shop needs and makes
   // a cycle impossible.
@@ -104,7 +92,7 @@ export function CategoriesManager({
   }
 
   async function remove(c: Category) {
-    if ((counts[c.id] ?? 0) > 0) return toast.error("Move or delete its products first.");
+    if ((counts[c.id] ?? 0) > 0) return toast.error(`Move the ${counts[c.id]} products in ${c.name} first`);
     setDeleteTarget(c);
   }
 
@@ -119,93 +107,90 @@ export function CategoriesManager({
     router.refresh();
   }
 
+  const columns: Column<Category>[] = [
+    {
+      key: "name",
+      header: "Category",
+      mobile: "title",
+      cell: (c) => (
+        <span className={`flex items-center gap-2 ${c.parent_id ? "pl-5" : ""}`}>
+          {c.parent_id && <CornerDownRight className="size-3.5 shrink-0 text-fg-3" />}
+          <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: c.color || "#6e6e77" }} />
+          <span className={c.is_active ? "text-fg" : "text-fg-3"}>{c.name}</span>
+        </span>
+      ),
+    },
+    {
+      key: "parent",
+      header: "Sits under",
+      hideBelow: "lg",
+      mobile: "meta",
+      cell: (c) => <span className="text-fg-3">{c.parent_id ? nameById.get(c.parent_id) ?? "—" : "Top level"}</span>,
+    },
+    {
+      key: "products",
+      header: "Products",
+      align: "right",
+      mobile: "meta",
+      mobileLabel: "Products",
+      cell: (c) => <span className="font-mono text-fg-2">{counts[c.id] ?? 0}</span>,
+    },
+    {
+      key: "order",
+      header: "Order",
+      align: "right",
+      hideBelow: "lg",
+      mobile: false,
+      cell: (c) => <span className="font-mono text-fg-3">{c.sort_order}</span>,
+    },
+    {
+      key: "status",
+      header: "Store",
+      mobile: "badge",
+      cell: (c) => (c.is_active ? <Badge tone="ok" dot>Shown</Badge> : <Badge tone="neutral">Hidden</Badge>),
+    },
+    {
+      key: "actions",
+      header: <span className="sr-only">Actions</span>,
+      align: "right",
+      interactive: true,
+      mobile: "actions",
+      className: "w-[1%] whitespace-nowrap",
+      cell: (c) => (
+        <span className="inline-flex gap-1">
+          <Button size="icon-sm" variant="ghost" aria-label={`Edit ${c.name}`} onClick={() => openEdit(c)}>
+            <Pencil />
+          </Button>
+          <Button size="icon-sm" variant="ghost" aria-label={`Delete ${c.name}`} onClick={() => remove(c)} className="hover:text-danger">
+            <Trash2 />
+          </Button>
+        </span>
+      ),
+    },
+  ];
+
   return (
-    <div className={tablePageClass}>
+    <Page>
       <PageHeader
         title="Categories"
-        subtitle={<span className="hidden lg:inline">{categories.length} categories</span>}
-        action={
-          <Button variant="dark" onClick={openNew}>
-            <Plus className="h-4 w-4" /> Add category
+        meta={`${categories.length}`}
+        description="How the store groups products. Sub-categories roll up into their parent in reports"
+        actions={
+          <Button onClick={openNew}>
+            <Plus /> New category
           </Button>
         }
       />
+      <DataTable
+        rows={tree}
+        columns={columns}
+        rowKey={(c) => c.id}
+        onRowClick={openEdit}
+        pageSize={0}
+        search={{ fields: (c) => [c.name, c.slug, c.parent_id ? nameById.get(c.parent_id) : null], placeholder: "Search categories" }}
+      />
 
-      <div className={tableCardClass}>
-        <div className="shrink-0">
-          <TableToolbar query={ctl.query} onQuery={ctl.setQuery} placeholder="Search category…" showDateRange={false} />
-        </div>
-
-        <TableScroll>
-        <table className="w-full min-w-[38rem] text-sm">
-          <thead className={stickyHead}>
-            <tr className="border-b border-black/10 text-left text-xs text-black/50 dark:border-white/10 dark:text-white/50">
-              <SortHeader label="Order" sortKey="order" activeKey={ctl.sortKey} dir={ctl.dir} onSort={ctl.toggleSort} />
-              <SortHeader label="Category" sortKey="name" activeKey={ctl.sortKey} dir={ctl.dir} onSort={ctl.toggleSort} />
-              <th className="p-3">Slug</th>
-              <SortHeader label="Products" sortKey="products" activeKey={ctl.sortKey} dir={ctl.dir} onSort={ctl.toggleSort} defaultDir="desc" />
-              <th className="p-3">Status</th>
-              <th className="p-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="text-black/75 dark:text-white/75">
-            {pageItems.map((c) => (
-              <tr
-                key={c.id}
-                onClick={() => openEdit(c)}
-                className="cursor-pointer border-b border-black/10 last:border-0 hover:bg-yellow-400/10 dark:border-white/10"
-              >
-                <td className="p-3 text-black/50 dark:text-white/50">
-                  <div className="flex items-center gap-1">
-                    <GripVertical className="h-3 w-3" /> {c.sort_order}
-                  </div>
-                </td>
-                <td className="p-3">
-                  <span className="flex items-center gap-1.5">
-                    {/* Sub-category: name the parent so the nesting is visible
-                        even when the table is sorted by something else. */}
-                    {c.parent_id && (
-                      <span className="whitespace-nowrap text-xs text-black/40 dark:text-white/40">
-                        {nameById.get(c.parent_id) ?? "—"} ↳
-                      </span>
-                    )}
-                    <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-yellow-400 bg-yellow-400 px-2.5 py-0.5 font-medium text-black">
-                      {c.icon} {c.name}
-                    </span>
-                  </span>
-                </td>
-                <td className="p-3 text-black/50 dark:text-white/50">{c.slug}</td>
-                <td className="p-3">{counts[c.id] ?? 0}</td>
-                <td className="p-3">
-                  <span className={`rounded-full px-2 py-0.5 text-xs ${
-                    c.is_active
-                      ? "border border-yellow-400 bg-yellow-400 text-black"
-                      : "border border-black/15 text-black/50 dark:border-white/15 dark:text-white/50"
-                  }`}>
-                    {c.is_active ? "Active" : "Hidden"}
-                  </span>
-                </td>
-                <td className="p-3" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex justify-end gap-1">
-                    <button onClick={() => openEdit(c)} className="rounded-md p-1.5 text-black/50 hover:bg-yellow-400 hover:text-black dark:text-white/50">
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button onClick={() => remove(c)} className="rounded-md p-1.5 text-black/50 hover:bg-yellow-400 hover:text-black dark:text-white/50">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </TableScroll>
-        <div className="shrink-0">
-          <Pagination page={page} totalPages={totalPages} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />
-        </div>
-      </div>
-
-      <Modal open={open} onClose={() => setOpen(false)} title={editing ? "Edit Category" : "New Category"}>
+      <Modal open={open} onClose={() => setOpen(false)} title={editing ? `Edit ${editing.name}` : "New category"}>
         <form onSubmit={save} className="space-y-4">
           <div>
             <Label>Name</Label>
@@ -213,7 +198,7 @@ export function CategoriesManager({
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <Label>Icon (emoji)</Label>
+              <Label>Store icon</Label>
               <Input value={form.icon} onChange={(e) => setForm((f) => ({ ...f, icon: e.target.value }))} maxLength={4} />
             </div>
             <div>
@@ -222,7 +207,7 @@ export function CategoriesManager({
                 type="color"
                 value={form.color}
                 onChange={(e) => setForm((f) => ({ ...f, color: e.target.value }))}
-                className="h-10 w-full rounded-lg border border-black/15 bg-white dark:border-white/15 dark:bg-black"
+                className="h-10 w-full rounded-lg border border-line-2 bg-surface-2"
               />
             </div>
             <div>
@@ -236,28 +221,28 @@ export function CategoriesManager({
               value={form.parent_id}
               onChange={(e) => setForm((f) => ({ ...f, parent_id: e.target.value }))}
             >
-              <option value="">— Top level —</option>
+              <option value="">Top level</option>
               {parentOptions.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.icon} {c.name}
+                  {c.name}
                 </option>
               ))}
             </Select>
-            <p className="mt-1.5 text-xs text-black/50 dark:text-white/50">
-              A product filed here also counts under the parent — so Chips also shows in Snacks
-              and its sales roll into Snacks in reports.
+            <p className="mt-1.5 text-xs text-fg-2">
+              Products here also count under the parent: Chips shows in Snacks, and its sales roll into Snacks in reports
             </p>
           </div>
-          <label className="flex items-center gap-2 text-sm text-black/75 dark:text-white/75">
+          <label className="flex items-center gap-2 text-sm text-fg">
             <input
               type="checkbox"
               checked={form.is_active}
               onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
+              className="size-4 accent-[#f5c518]"
             />
-            Active
+            Show in the store
           </label>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={saving}>
@@ -268,12 +253,13 @@ export function CategoriesManager({
       </Modal>
       <ConfirmDialog
         open={!!deleteTarget}
-        title="Delete category"
-        description={`Delete "${deleteTarget?.name ?? "this category"}"?`}
-        confirmLabel="Delete"
+        title={`Delete ${deleteTarget?.name ?? "category"}?`}
+        description="It has no products. Any sub-categories under it move to the top level."
+        confirmLabel="Delete category"
+        destructive
         onCancel={() => setDeleteTarget(null)}
         onConfirm={removeConfirmed}
       />
-    </div>
+    </Page>
   );
 }

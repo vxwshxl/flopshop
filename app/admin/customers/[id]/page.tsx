@@ -1,12 +1,10 @@
-import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/paginate";
-import { getCurrentProfile, getSettings } from "@/lib/supabase/queries";
-import { PageHeader, AdminCard, StatCard } from "@/components/admin/StatCard";
+import { getSettings } from "@/lib/supabase/queries";
+import { Page, PageHeader, Panel, Stat, StatGrid, DefinitionList } from "@/components/admin/kit";
 import { CustomerEditButton } from "@/components/admin/CustomerEditButton";
-import { UserOrdersTable } from "@/components/admin/UserOrdersTable";
+import { UserOrdersTable, orderBalance } from "@/components/admin/UserOrdersTable";
 import { WalletPanel } from "@/components/admin/WalletPanel";
 import { RealtimeRefresh } from "@/components/RealtimeRefresh";
 import { getWalletWithTransactions } from "@/lib/server/wallet";
@@ -22,12 +20,9 @@ function escapeLike(value: string) {
 
 export default async function AdminCustomerDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const profile = await getCurrentProfile();
-  if (!profile || profile.role !== "admin") redirect("/");
-
   const supabase = await createClient();
   const settings = await getSettings();
-  const currency = settings.currency_symbol;
+  const currency = settings.currency_symbol ?? "₹";
 
   const { data: customerData } = await supabase.from("customers").select("*").eq("id", id).single();
   if (!customerData) notFound();
@@ -58,81 +53,42 @@ export default async function AdminCustomerDetail({ params }: { params: Promise<
 
   const completed = orders.filter((o) => o.status !== "cancelled");
   const totalSpent = completed.reduce((s, o) => s + o.total_amount, 0);
-  const outstanding = completed.reduce((s, o) => s + Math.max(o.total_amount - o.amount_paid, 0), 0);
+  const outstanding = completed.reduce((s, o) => s + orderBalance(o), 0);
   const lastOrder = orders[0];
 
   return (
-    <div>
+    <Page>
       <RealtimeRefresh table="orders" channel={`admin:customer-orders:${id}`} />
-      <Link
-        href="/admin/customers"
-        className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white"
-      >
-        <ArrowLeft className="h-4 w-4" /> Back to customers
-      </Link>
       <PageHeader
+        back={{ href: "/admin/customers", label: "Customers" }}
         title={customer.name}
-        subtitle={`Added ${formatDate(customer.created_at)}`}
-        action={<CustomerEditButton customer={customer} hostels={(hostelsData as Hostel[]) ?? []} />}
+        description={`Walk-in customer since ${formatDate(customer.created_at)}${lastOrder ? ` · last order ${formatDateTime(lastOrder.created_at)}` : ""}`}
+        actions={<CustomerEditButton customer={customer} hostels={(hostelsData as Hostel[]) ?? []} />}
       />
-
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard label="Orders" value={orders.length} hint={`${completed.length} completed`} />
-        <StatCard label="Total spent" value={formatCurrency(totalSpent, currency)} hint="Excludes cancelled" />
-        <StatCard
-          label={balance < 0 ? "Wallet debt" : "Wallet credit"}
-          value={formatCurrency(balance, currency)}
-        />
-        <StatCard
-          label="Unpaid balance"
-          value={formatCurrency(outstanding, currency)}
-          hint="Across all orders"
-        />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <AdminCard title="Details" className="lg:col-span-1">
-          <div className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-1">
-            <Field label="Phone" value={customer.phone || "—"} />
-            <Field label="Email" value={customer.email ?? "—"} plain />
-            <Field label="Room" value={customer.room_number ?? "—"} />
-            <Field label="Hostel block" value={customer.hostel_block ?? "—"} />
-            <Field
-              label="Last order"
-              value={lastOrder ? formatDateTime(lastOrder.created_at) : "—"}
+      <StatGrid cols={4}>
+        <Stat label="Unpaid" value={formatCurrency(outstanding, currency)} tone={outstanding > 0 ? "warn" : undefined} hint={outstanding > 0 ? "Across their orders" : "All settled"} href={outstanding > 0 ? `/admin/orders?pay=unsettled&q=${encodeURIComponent(customer.name)}` : undefined} />
+        <Stat label={balance < 0 ? "Wallet debt" : "Wallet credit"} value={formatCurrency(Math.abs(balance), currency)} tone={balance < 0 ? "warn" : undefined} />
+        <Stat label="Spent" value={formatCurrency(totalSpent, currency)} hint="Excludes cancelled" />
+        <Stat label="Orders" value={orders.length} hint={`${completed.length} completed`} />
+      </StatGrid>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <UserOrdersTable orders={orders} currency={currency} emptyText="No orders yet" backTo={`/admin/customers/${id}`} />
+        <div className="flex flex-col gap-4">
+          <Panel title="Details">
+            <DefinitionList
+              className="sm:grid-cols-1"
+              items={[
+                { label: "Phone", value: customer.phone || "—" },
+                { label: "Email", value: customer.email ?? "—" },
+                { label: "Room", value: [customer.hostel_block, customer.room_number && `Rm ${customer.room_number}`].filter(Boolean).join(", ") || "—" },
+              ]}
             />
-          </div>
-        </AdminCard>
-
-        <AdminCard title="Order history" className="lg:col-span-2">
-          <UserOrdersTable
-            orders={orders}
-            currency={currency}
-            emptyText="This customer has no orders yet."
-            backTo={`/admin/customers/${id}`}
-          />
-        </AdminCard>
+          </Panel>
+          <Panel title="Wallet">
+            <WalletPanel owner={{ customerId: id }} initialBalance={balance} transactions={transactions} currency={currency} />
+          </Panel>
+        </div>
       </div>
-
-      <div className="mt-4">
-        <AdminCard title="Store Credit / Wallet">
-          <WalletPanel
-            owner={{ customerId: id }}
-            initialBalance={balance}
-            transactions={transactions}
-            currency={currency}
-          />
-        </AdminCard>
-      </div>
-    </div>
-  );
-}
-
-function Field({ label, value, plain = false }: { label: string; value: string; plain?: boolean }) {
-  return (
-    <div>
-      <p className="text-xs text-black/50 dark:text-white/50">{label}</p>
-      <p className={`mt-0.5 font-medium text-black dark:text-white ${plain ? "break-all" : "capitalize"}`}>{value}</p>
-    </div>
+    </Page>
   );
 }

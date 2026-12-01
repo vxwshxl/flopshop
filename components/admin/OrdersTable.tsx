@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { Search, FileText, Printer, Trash2, Check } from "lucide-react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { useRouter, usePathname } from "next/navigation";
+import { FileText, Plus, Printer, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
   setOrderStatusAction,
@@ -15,22 +15,18 @@ import { OrderStatusBadge } from "@/components/store/OrderStatusBadge";
 import { Invoice } from "@/components/Invoice";
 import { PrintPortal } from "@/components/PrintPortal";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input, Select } from "@/components/ui/input";
-import { Modal } from "@/components/ui/modal";
-import { Pagination, usePagination } from "@/components/ui/pagination";
-import { PageHeader } from "@/components/admin/StatCard";
-import { TableToolbar, SortHeader } from "@/components/admin/TableControls";
-import { TableScroll, tablePageClass, tableCardClass, stickyHead } from "@/components/admin/TableShell";
-import { useTableControls, byText, byNum, byDate } from "@/lib/hooks/useTableControls";
+import { Modal, Sheet } from "@/components/ui/modal";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Page, PageHeader, Amount, Field } from "@/components/admin/kit";
+import { DataTable, Segmented, type Column } from "@/components/admin/DataTable";
+import { ManualOrderForm } from "@/components/admin/ManualOrderForm";
+import { byText, byNum, byDate } from "@/lib/hooks/useTableControls";
 import { usePersistentState } from "@/lib/hooks/usePersistentState";
 import { formatCurrency, formatDateTime, formatPaymentMethod, paymentMethodLabel } from "@/lib/utils/formatters";
-import {
-  ORDER_STATUSES,
-  STATUS_LABELS,
-  BULK_PAYMENT_LIMIT,
-  adminSettableStatuses,
-  statusLabel,
-} from "@/lib/utils/orderHelpers";
+import { ORDER_STATUSES, STATUS_LABELS, BULK_PAYMENT_LIMIT, adminSettableStatuses, statusLabel } from "@/lib/utils/orderHelpers";
+import type { OrderFormData } from "@/lib/server/orderForm";
 import type { Order, OrderItem, OrderStatus, PaymentStatus, Profile, SettingsMap } from "@/lib/types";
 
 type Row = Order & {
@@ -38,201 +34,96 @@ type Row = Order & {
   delivery_person?: Pick<Profile, "id" | "full_name"> | null;
 };
 
-const TABS: ("all" | OrderStatus)[] = ["all", ...ORDER_STATUSES];
+export type OrderWindow = "season" | "90d" | "all";
 
-type PayFilter =
-  | "all"
-  | "cash"
-  | "upi"
-  | "split"
-  | "bank"
-  | "other"
-  | "paid"
-  | "unpaid"
-  | "short"
-  | "unsettled";
+type PayFilter = "all" | "unsettled" | "unpaid" | "short" | "paid" | "cash" | "upi" | "split" | "credit" | "bank" | "other";
 const PAY_FILTERS: { key: PayFilter; label: string }[] = [
-  { key: "all", label: "All" },
+  { key: "all", label: "Any payment" },
+  { key: "unsettled", label: "To collect" },
+  { key: "unpaid", label: "Unpaid" },
+  { key: "short", label: "Part paid" },
+  { key: "paid", label: "Paid" },
   { key: "cash", label: "Cash" },
   { key: "upi", label: "UPI" },
   { key: "split", label: "Split" },
-  { key: "bank", label: "Bank Transfer" },
+  { key: "credit", label: "Wallet" },
+  { key: "bank", label: "Bank transfer" },
   { key: "other", label: "Other" },
-  { key: "paid", label: "Paid" },
-  { key: "unpaid", label: "Unpaid" },
-  { key: "short", label: "Short" },
-  { key: "unsettled", label: "Unsettled" },
 ];
 
-// Normalised payment method so imported rows ("Cash", "Bank Transfer") match
-// app-created ones ("cash", "bank transfer").
-const payMethod = (o: { payment_method: string }) =>
-  (o.payment_method ?? "").trim().toLowerCase();
-const KNOWN_METHODS = ["cash", "upi", "split", "bank transfer"];
+// Imported rows say "Cash" / "Bank Transfer"; app rows say "cash" / "bank transfer".
+const payMethod = (o: { payment_method: string }) => (o.payment_method ?? "").trim().toLowerCase();
+const KNOWN_METHODS = ["cash", "upi", "split", "credit", "bank transfer"];
 
-// Money still owed on an order. Anything marked paid is zero by definition —
-// imported rows never had `amount_paid` backfilled, so the subtraction alone
-// would report the whole total as outstanding. A cancelled order owes nothing.
-const balanceOf = (o: Row) =>
-  o.payment_status === "paid" || o.status === "cancelled"
-    ? 0
-    : Math.max(Number(o.total_amount) - Number(o.amount_paid ?? 0), 0);
-
-/** Still has money to collect — the shop hasn't been settled for this order. */
+// What's still owed. Paid or cancelled owes nothing — imported rows never had
+// `amount_paid` backfilled, so subtraction alone would count them in full.
+const balanceOf = (o: Row, pay: PaymentStatus = o.payment_status) =>
+  pay === "paid" || o.status === "cancelled" ? 0 : Math.max(Number(o.total_amount) - Number(o.amount_paid ?? 0), 0);
 const isOwing = (o: Row) => balanceOf(o) > 0.005;
 
-// Predicate per filter chip. Cash/UPI/Split/Bank/Other key off the payment
-// method; the rest key off what's still owed: Paid = nothing outstanding,
-// Unpaid = nothing collected yet, Short = part-collected with a balance left,
-// Unsettled = either of those (every order the shop is still owed money on).
 const PAY_MATCHERS: Record<Exclude<PayFilter, "all">, (o: Row) => boolean> = {
+  unsettled: isOwing,
+  unpaid: (o) => isOwing(o) && o.payment_status === "pending",
+  short: (o) => isOwing(o) && o.payment_status === "partial",
+  paid: (o) => o.payment_status === "paid",
   cash: (o) => payMethod(o) === "cash",
   upi: (o) => payMethod(o) === "upi",
   split: (o) => payMethod(o) === "split",
+  credit: (o) => payMethod(o) === "credit",
   bank: (o) => payMethod(o) === "bank transfer",
   other: (o) => !KNOWN_METHODS.includes(payMethod(o)),
-  paid: (o) => o.payment_status === "paid",
-  unpaid: (o) => isOwing(o) && o.payment_status === "pending",
-  short: (o) => isOwing(o) && o.payment_status === "partial",
-  unsettled: isOwing,
 };
+
+type StatusTab = "all" | OrderStatus;
 
 export function OrdersTable({
   orders,
+  olderOwing,
   deliveryPeople,
   settings,
+  window: windowKey,
+  hasSeason,
+  initial,
+  form,
 }: {
   orders: Row[];
+  olderOwing: number;
   deliveryPeople: Pick<Profile, "id" | "full_name" | "role">[];
   settings: SettingsMap;
+  window: OrderWindow;
+  hasSeason: boolean;
+  initial: { day: string | null; pay: string | null; q: string | null; openNew: boolean };
+  form: OrderFormData;
 }) {
   const currency = settings.currency_symbol ?? "₹";
-  const [tab, setTab] = usePersistentState<"all" | OrderStatus>("admin:orders:tab", "all");
-  const [payFilter, setPayFilter] = usePersistentState<PayFilter>("admin:orders:pay", "all");
-  const [pending, startTransition] = useTransition();
   const router = useRouter();
-  // Optimistic status per row so the table reflects the change immediately
-  // (and survives a flaky revalidation) until fresh server data arrives.
+  const pathname = usePathname();
+  const [status, setStatus] = usePersistentState<StatusTab>("admin:orders:tab", "all");
+  const [payFilter, setPayFilter] = usePersistentState<PayFilter>("admin:orders:pay", "all");
+  // A link like /admin/orders?pay=unsettled sets the filter for this visit.
+  // Runs after the remembered filters are restored (effects run in order), so it wins.
+  useEffect(() => {
+    if (initial.pay && PAY_FILTERS.some((f) => f.key === initial.pay)) {
+      setPayFilter(initial.pay as PayFilter);
+      setStatus("all");
+    }
+    if (initial.day || initial.q) setStatus("all");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [newOpen, setNewOpen] = useState(initial.openNew);
+  const [pending, startTransition] = useTransition();
   const [overrides, setOverrides] = useState<Record<string, OrderStatus>>({});
   const statusOf = (o: Row) => overrides[o.id] ?? o.status;
-  // Optimistic payment status (same idea) so "Mark paid" reflects instantly.
-  const [payStatusOverrides, setPayStatusOverrides] = useState<Record<string, PaymentStatus>>({});
-  const payStatusOf = (o: Row) => payStatusOverrides[o.id] ?? o.payment_status;
-  // Bulk selection: settle a batch of orders (a day's cash, one customer's tab)
-  // in one action instead of clicking "Mark paid" down the column.
+  const [payOverrides, setPayOverrides] = useState<Record<string, PaymentStatus>>({});
+  const payOf = (o: Row) => payOverrides[o.id] ?? o.payment_status;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
-  // Anchor row for shift-click range selection, as an index into the page.
-  const lastPickedRef = useRef<number | null>(null);
-  const selectAllRef = useRef<HTMLInputElement>(null);
-  // Invoice-preview modal target + delete-confirm target.
   const [invoiceTarget, setInvoiceTarget] = useState<Row | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Row | null>(null);
   const [deleting, setDeleting] = useState(false);
-  // Cancel-with-reason target (so a reason can be captured from the list itself).
   const [cancelTarget, setCancelTarget] = useState<Row | null>(null);
   const [cancelReason, setCancelReason] = useState("");
-
-  function markPaid(id: string) {
-    setPayStatusOverrides((m) => ({ ...m, [id]: "paid" }));
-    startTransition(async () => {
-      try {
-        const res = await setPaymentStatusAction(id, "paid");
-        if (!res.ok) {
-          setPayStatusOverrides((m) => {
-            const n = { ...m };
-            delete n[id];
-            return n;
-          });
-          toast.error(res.error ?? "Failed");
-          return;
-        }
-        toast.success("Marked paid");
-        router.refresh();
-      } catch {
-        toast.error("Something went wrong. Please try again.");
-      }
-    });
-  }
-
-  function toggleSelect(index: number, rows: Row[], shiftKey: boolean) {
-    const id = rows[index]?.id;
-    if (!id) return;
-    setSelected((s) => {
-      const next = new Set(s);
-      const add = !next.has(id);
-      // Shift-click paints every row between the anchor and this one to the
-      // same state — selecting twenty orders is two clicks, not twenty.
-      const anchor = shiftKey && lastPickedRef.current !== null ? lastPickedRef.current : index;
-      const [from, to] = anchor <= index ? [anchor, index] : [index, anchor];
-      for (let i = from; i <= to; i++) {
-        const rowId = rows[i]?.id;
-        if (!rowId) continue;
-        if (add) next.add(rowId);
-        else next.delete(rowId);
-      }
-      return next;
-    });
-    lastPickedRef.current = index;
-  }
-
-  /** Mark every selected order paid in one round trip. */
-  async function markSelectedPaid() {
-    const ids = payableIds;
-    if (ids.length === 0) return;
-    if (ids.length > BULK_PAYMENT_LIMIT) {
-      toast.error(`Select ${BULK_PAYMENT_LIMIT} orders or fewer at a time.`);
-      return;
-    }
-    const revert = () =>
-      setPayStatusOverrides((m) => {
-        const n = { ...m };
-        ids.forEach((id) => delete n[id]);
-        return n;
-      });
-    setBulkBusy(true);
-    setPayStatusOverrides((m) => {
-      const n = { ...m };
-      ids.forEach((id) => (n[id] = "paid"));
-      return n;
-    });
-    try {
-      const res = await setPaymentStatusBulkAction(ids, "paid");
-      if (!res.ok) {
-        revert();
-        toast.error(res.error ?? "Failed");
-        return;
-      }
-      toast.success(`Marked ${ids.length} order${ids.length === 1 ? "" : "s"} paid`);
-      setSelected(new Set());
-      lastPickedRef.current = null;
-      router.refresh();
-    } catch {
-      revert();
-      toast.error("Something went wrong. Please try again.");
-    } finally {
-      setBulkBusy(false);
-    }
-  }
-
-  async function confirmDelete() {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    try {
-      const res = await deleteOrderAction(deleteTarget.id);
-      if (!res.ok) {
-        toast.error(res.error ?? "Failed to delete");
-        return;
-      }
-      toast.success("Order deleted");
-      setDeleteTarget(null);
-      router.refresh();
-    } catch {
-      toast.error("Something went wrong. Please try again.");
-    } finally {
-      setDeleting(false);
-    }
-  }
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: orders.length };
@@ -240,138 +131,88 @@ export function OrdersTable({
     return c;
   }, [orders]);
 
-  const payCounts = useMemo(() => {
-    const c: Record<string, number> = { all: orders.length };
-    PAY_FILTERS.forEach(({ key }) => {
-      if (key !== "all") c[key] = orders.filter(PAY_MATCHERS[key]).length;
-    });
-    return c;
-  }, [orders]);
-
-  const tabbed = useMemo(() => {
-    const byStatus = tab === "all" ? orders : orders.filter((o) => o.status === tab);
+  const filtered = useMemo(() => {
+    const byStatus = status === "all" ? orders : orders.filter((o) => o.status === status);
     return payFilter === "all" ? byStatus : byStatus.filter(PAY_MATCHERS[payFilter]);
-  }, [orders, tab, payFilter]);
-  const ctl = useTableControls(tabbed, {
-    searchFields: (o) => [
-      o.order_number,
-      o.customer_name,
-      o.invoice_number,
-      ...(o.order_items?.map((it) => it.product_name) ?? []),
-    ],
-    dateField: (o) => o.created_at,
-    sorters: {
-      order: byText((o) => o.order_number),
-      customer: byText((o) => o.customer_name),
-      total: byNum((o) => o.total_amount),
-      date: byDate((o) => o.created_at),
-    },
-    initialSort: "date",
-    initialDir: "desc",
-    persistKey: "admin:orders:ctl",
-  });
-  const { page, setPage, perPage, setPerPage, total, totalPages, pageItems } = usePagination(
-    ctl.rows,
-    20,
-    "admin:orders:pg"
-  );
+  }, [orders, status, payFilter]);
 
-  // Selection spans pages and filters — the bar always says how many are held,
-  // so nothing gets settled that the admin can't see the count of.
   const selectedRows = useMemo(() => orders.filter((o) => selected.has(o.id)), [orders, selected]);
-  const payableIds = useMemo(
-    () => selectedRows.filter((o) => payStatusOf(o) !== "paid").map((o) => o.id),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selectedRows, payStatusOverrides]
-  );
-  const selectedOutstanding = useMemo(
-    () => selectedRows.reduce((s, o) => s + (payStatusOf(o) === "paid" ? 0 : balanceOf(o)), 0),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selectedRows, payStatusOverrides]
-  );
+  const payableIds = selectedRows.filter((o) => payOf(o) !== "paid").map((o) => o.id);
+  const selectedOwed = selectedRows.reduce((s, o) => s + balanceOf(o, payOf(o)), 0);
 
-  // Header checkbox covers the rows actually on screen.
-  const pageIds = useMemo(() => pageItems.map((o) => o.id), [pageItems]);
-  const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
-  const somePageSelected = pageIds.some((id) => selected.has(id));
-  useEffect(() => {
-    if (selectAllRef.current) selectAllRef.current.indeterminate = somePageSelected && !allPageSelected;
-  }, [somePageSelected, allPageSelected]);
-
-  function toggleSelectPage() {
-    setSelected((s) => {
-      const next = new Set(s);
-      if (allPageSelected) pageIds.forEach((id) => next.delete(id));
-      else pageIds.forEach((id) => next.add(id));
-      return next;
+  function markPaid(id: string) {
+    setPayOverrides((m) => ({ ...m, [id]: "paid" }));
+    startTransition(async () => {
+      const res = await setPaymentStatusAction(id, "paid").catch(() => ({ ok: false, error: "Something went wrong" }));
+      if (!res.ok) {
+        setPayOverrides((m) => {
+          const n = { ...m };
+          delete n[id];
+          return n;
+        });
+        toast.error(("error" in res && res.error) || "Failed");
+        return;
+      }
+      toast.success("Marked paid");
+      router.refresh();
     });
-    lastPickedRef.current = null;
   }
 
-  // Revenue of the currently-filtered rows (status + payment + search + date).
-  const filteredRevenue = useMemo(
-    () => ctl.rows.reduce((s, o) => s + Number(o.total_amount), 0),
-    [ctl.rows]
-  );
-
-  // How much of that is still to be collected, so an "Unpaid"/"Short" view
-  // answers "what are we owed?" without adding the balances up by hand.
-  const filteredOutstanding = useMemo(
-    () => ctl.rows.reduce((s, o) => s + balanceOf(o), 0),
-    [ctl.rows]
-  );
-
-  function changeStatus(id: string, status: OrderStatus) {
-    // Cancelling needs a reason — capture it in a popup right from the list.
-    if (status === "cancelled") {
-      const row = orders.find((o) => o.id === id) ?? null;
-      setCancelReason("");
-      setCancelTarget(row);
-      return;
-    }
-    const prev = overrides[id];
-    const revert = () =>
-      setOverrides((m) => {
+  async function markSelectedPaid() {
+    const ids = payableIds;
+    if (!ids.length) return;
+    if (ids.length > BULK_PAYMENT_LIMIT) return toast.error(`Select ${BULK_PAYMENT_LIMIT} orders or fewer at a time`);
+    setBulkBusy(true);
+    setPayOverrides((m) => ({ ...m, ...Object.fromEntries(ids.map((id) => [id, "paid" as const])) }));
+    const res = await setPaymentStatusBulkAction(ids, "paid").catch(() => ({ ok: false, error: "Something went wrong" }));
+    setBulkBusy(false);
+    if (!res.ok) {
+      setPayOverrides((m) => {
         const n = { ...m };
-        if (prev) n[id] = prev;
-        else delete n[id];
+        ids.forEach((id) => delete n[id]);
         return n;
       });
-    setOverrides((m) => ({ ...m, [id]: status }));
+      return toast.error(("error" in res && res.error) || "Failed");
+    }
+    toast.success(`Marked ${ids.length} order${ids.length === 1 ? "" : "s"} paid`);
+    setSelected(new Set());
+    router.refresh();
+  }
+
+  function changeStatus(o: Row, next: OrderStatus) {
+    if (next === "cancelled") {
+      setCancelReason("");
+      setCancelTarget(o);
+      return;
+    }
+    const prev = overrides[o.id];
+    setOverrides((m) => ({ ...m, [o.id]: next }));
     startTransition(async () => {
-      try {
-        const res = await setOrderStatusAction(id, status);
-        if (!res.ok) {
-          revert();
-          toast.error(res.error ?? "Failed");
-          return;
-        }
-        toast.success("Status updated");
-        router.refresh();
-      } catch {
-        revert();
-        toast.error("Something went wrong. Please try again.");
+      const res = await setOrderStatusAction(o.id, next).catch(() => ({ ok: false, error: "Something went wrong" }));
+      if (!res.ok) {
+        setOverrides((m) => {
+          const n = { ...m };
+          if (prev) n[o.id] = prev;
+          else delete n[o.id];
+          return n;
+        });
+        toast.error(("error" in res && res.error) || "Failed");
+        return;
       }
+      toast.success(`${o.order_number} · ${statusLabel(next, o.order_type)}`);
+      router.refresh();
     });
   }
 
   function confirmCancel() {
     const target = cancelTarget;
-    if (!target) return;
-    if (!cancelReason.trim()) {
-      toast.error("Please provide a cancellation reason.");
-      return;
-    }
+    if (!target || !cancelReason.trim()) return;
     startTransition(async () => {
       const res = await setOrderStatusAction(target.id, "cancelled", undefined, cancelReason.trim());
-      if (!res.ok) {
-        toast.error(res.error ?? "Failed");
-        return;
-      }
+      if (!res.ok) return void toast.error(res.error ?? "Failed");
       setOverrides((m) => ({ ...m, [target.id]: "cancelled" }));
-      toast.success("Order cancelled");
+      toast.success(`${target.order_number} cancelled`);
       setCancelTarget(null);
-      setCancelReason("");
       router.refresh();
     });
   }
@@ -380,365 +221,358 @@ export function OrdersTable({
     startTransition(async () => {
       const res = await assignDeliveryAction(id, personId || null);
       if (!res.ok) toast.error(res.error ?? "Failed");
-      else toast.success("Delivery person assigned");
+      else toast.success(personId ? "Delivery partner assigned" : "Unassigned");
     });
   }
 
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    const res = await deleteOrderAction(deleteTarget.id).catch(() => ({ ok: false, error: "Something went wrong" }));
+    setDeleting(false);
+    if (!res.ok) return toast.error(("error" in res && res.error) || "Failed to delete");
+    toast.success(`${deleteTarget.order_number} deleted`);
+    setDeleteTarget(null);
+    router.refresh();
+  }
+
+  const statusSelect = (o: Row) => {
+    // Walk-in pickups can be completed inline; online pickups complete on the
+    // detail page so the OTP is checked.
+    const available = adminSettableStatuses(o.order_type).filter(
+      (s) => !(o.order_type === "pickup" && s === "delivered" && !o.is_manual)
+    );
+    const current = statusOf(o);
+    const options = available.includes(current) ? available : [current, ...available];
+    return (
+      <Select value={current} disabled={pending} onChange={(e) => changeStatus(o, e.target.value as OrderStatus)} className="w-36">
+        {options.map((s) => (
+          <option key={s} value={s}>
+            {statusLabel(s, o.order_type)}
+          </option>
+        ))}
+      </Select>
+    );
+  };
+
+  const payBadge = (o: Row) => {
+    const p = payOf(o);
+    if (p === "paid") return <Badge tone="ok">Paid</Badge>;
+    if (p === "partial") return <Badge tone="warn">{formatCurrency(balanceOf(o, p), currency)} left</Badge>;
+    return <Badge tone="warn">Unpaid</Badge>;
+  };
+
+  const columns: Column<Row>[] = [
+    {
+      key: "order",
+      header: "Order",
+      sort: byDate((o) => o.created_at),
+      defaultDir: "desc",
+      mobile: "subtitle",
+      cell: (o) => (
+        <div className="min-w-0">
+          <p className="font-mono text-[13px] text-fg">{o.order_number}</p>
+          <p className="text-xs text-fg-3">{formatDateTime(o.created_at)}</p>
+        </div>
+      ),
+    },
+    {
+      key: "customer",
+      header: "Customer",
+      sort: byText((o) => o.customer_name),
+      mobile: "title",
+      cell: (o) => (
+        <div className="min-w-0 max-w-[14rem]">
+          <p className="truncate text-fg">{o.customer_name}</p>
+          <p className="truncate text-xs text-fg-3">
+            {o.order_type === "delivery" ? `Delivery${o.customer_room ? ` · ${o.customer_room}` : ""}` : o.is_manual ? "Walk-in" : "Pickup"}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "items",
+      header: "Items",
+      align: "right",
+      hideBelow: "xl",
+      mobile: false,
+      cell: (o) => <span className="font-mono text-fg-2">{o.order_items?.reduce((s, it) => s + it.quantity, 0) ?? 0}</span>,
+    },
+    {
+      key: "total",
+      header: "Total",
+      align: "right",
+      sort: byNum((o) => o.total_amount),
+      defaultDir: "desc",
+      mobile: "value",
+      cell: (o) => <Amount value={Number(o.total_amount)} currency={currency} />,
+    },
+    {
+      key: "payment",
+      header: "Payment",
+      mobile: "badge",
+      cell: (o) => (
+        <div className="flex items-center gap-2" title={formatPaymentMethod(o, currency)}>
+          <span className="w-12 text-[13px] text-fg-2">{paymentMethodLabel(payMethod(o) === "credit" ? "Wallet" : o.payment_method)}</span>
+          {payBadge(o)}
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      interactive: true,
+      mobile: false,
+      cell: (o) => statusSelect(o),
+    },
+    {
+      key: "delivery",
+      header: "Delivery",
+      interactive: true,
+      hideBelow: "xl",
+      mobile: false,
+      cell: (o) =>
+        o.order_type === "delivery" ? (
+          <Select value={o.delivery_person_id ?? ""} disabled={pending} onChange={(e) => assign(o.id, e.target.value)} className="w-36">
+            <option value="">Unassigned</option>
+            {deliveryPeople.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.full_name ?? "Staff"}
+              </option>
+            ))}
+          </Select>
+        ) : (
+          <span className="text-fg-3">—</span>
+        ),
+    },
+    {
+      key: "mstatus",
+      header: "Status",
+      desktop: false,
+      mobile: "badge",
+      cell: (o) => <OrderStatusBadge status={statusOf(o)} type={o.order_type} />,
+    },
+    {
+      key: "actions",
+      header: <span className="sr-only">Actions</span>,
+      align: "right",
+      interactive: true,
+      mobile: "actions",
+      className: "w-[1%] whitespace-nowrap",
+      cell: (o) => (
+        <span className="inline-flex items-center gap-1">
+          <span className="md:hidden">{statusSelect(o)}</span>
+          {payOf(o) !== "paid" && statusOf(o) !== "cancelled" && (
+            <Button size="sm" variant="outline" onClick={() => markPaid(o.id)} disabled={pending}>
+              Mark paid
+            </Button>
+          )}
+          <Button size="icon-sm" variant="ghost" aria-label="Invoice" title="Invoice" onClick={() => setInvoiceTarget(o)}>
+            <FileText />
+          </Button>
+          <Button size="icon-sm" variant="ghost" aria-label="Delete order" title="Delete" onClick={() => setDeleteTarget(o)} className="hover:text-danger">
+            <Trash2 />
+          </Button>
+        </span>
+      ),
+    },
+  ];
+
+  const windowLabel = windowKey === "all" ? "All orders" : windowKey === "season" ? "This season" : "Last 90 days";
+
   return (
-    <div className={tablePageClass}>
+    <Page>
       <PageHeader
         title="Orders"
-        subtitle={<span className="hidden lg:inline">{orders.length} total orders</span>}
-        action={
-          // Compact search sits beside the title on mobile/tablet to save vertical space.
-          <div className="relative w-44 sm:w-64 lg:hidden">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
-            <input
-              value={ctl.query}
-              onChange={(e) => ctl.setQuery(e.target.value)}
-              placeholder="Search…"
-              className="h-10 w-full rounded-lg border border-[#333] bg-[#1a1a1a] pl-9 pr-3 text-sm text-white placeholder:text-gray-500 focus:border-indigo-500 focus:outline-none"
+        meta={`${orders.length}`}
+        description={
+          windowKey === "all"
+            ? "Every order ever placed"
+            : `${windowLabel}${olderOwing ? `, plus ${olderOwing} older order${olderOwing === 1 ? "" : "s"} still owing` : ""}`
+        }
+        actions={
+          <>
+            <Segmented
+              value={windowKey}
+              onChange={(v) => router.push(`${pathname}?window=${v}`)}
+              options={[
+                ...(hasSeason ? [{ value: "season" as const, label: "Season" }] : []),
+                { value: "90d", label: "90 days" },
+                { value: "all", label: "All" },
+              ]}
             />
+            <Button onClick={() => setNewOpen(true)}>
+              <Plus /> New order
+            </Button>
+          </>
+        }
+      />
+
+      <DataTable
+        rows={filtered}
+        columns={columns}
+        rowKey={(o) => o.id}
+        rowHref={(o) => `/admin/orders/${o.id}`}
+        persistKey="admin:orders"
+        initialSort="order"
+        initialDir="desc"
+        fill
+        defaults={{ query: initial.q, from: initial.day, to: initial.day }}
+        search={{
+          placeholder: "Order, customer, invoice or product",
+          fields: (o) => [o.order_number, o.customer_name, o.customer_phone, o.invoice_number, ...(o.order_items?.map((it) => it.product_name) ?? [])],
+        }}
+        dateField={(o) => o.created_at}
+        header={
+          <div className="no-scrollbar overflow-x-auto border-b border-line px-3 pt-3 sm:px-4">
+            <div className="flex gap-1 pb-3">
+              {(["all", ...ORDER_STATUSES] as StatusTab[]).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setStatus(s)}
+                  className={`focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control px-2.5 text-[13px] transition-colors ${
+                    status === s ? "bg-surface-3 text-fg" : "text-fg-2 hover:bg-surface-2 hover:text-fg"
+                  }`}
+                >
+                  {s === "all" ? "All" : STATUS_LABELS[s]}
+                  <span className="font-mono text-[11px] text-fg-3">{counts[s] ?? 0}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        }
+        filters={
+          <Select value={payFilter} onChange={(e) => setPayFilter(e.target.value as PayFilter)} className="w-40">
+            {PAY_FILTERS.map(({ key, label }) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        }
+        summary={(rows) => {
+          const live = rows.filter((o) => o.status !== "cancelled");
+          const revenue = live.reduce((s, o) => s + Number(o.total_amount), 0);
+          const owed = rows.reduce((s, o) => s + balanceOf(o, payOf(o)), 0);
+          return (
+            <>
+              <span>
+                Revenue <Amount value={revenue} currency={currency} className="text-fg" />
+              </span>
+              {owed > 0.005 && (
+                <span>
+                  To collect <Amount value={owed} currency={currency} className="text-warn" />
+                </span>
+              )}
+            </>
+          );
+        }}
+        selection={{ selected, onChange: setSelected, label: (o) => o.order_number }}
+        selectionBar={(sel) => (
+          <>
+            <span className="text-fg">{sel.size} selected</span>
+            {selectedOwed > 0.005 && (
+              <span className="text-fg-2">
+                · <Amount value={selectedOwed} currency={currency} /> to collect
+              </span>
+            )}
+            <span className="ml-auto flex gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())} disabled={bulkBusy}>
+                Clear
+              </Button>
+              <Button size="sm" onClick={markSelectedPaid} disabled={!payableIds.length} loading={bulkBusy}>
+                {payableIds.length ? `Mark ${payableIds.length} paid` : "All paid"}
+              </Button>
+            </span>
+          </>
+        )}
+        empty={
+          <div className="px-6 py-12 text-center">
+            <p className="text-sm text-fg">No orders match</p>
+            <p className="mt-1 text-[13px] text-fg-3">
+              {windowKey !== "all" ? "Older orders are under All, top right" : "Try another filter or clear the search"}
+            </p>
           </div>
         }
       />
 
-      <div className={tableCardClass}>
-        <div className="mb-4 flex shrink-0 flex-wrap items-center justify-center gap-2 lg:justify-start">
-          <label className="flex flex-col gap-1 text-xs font-medium text-black/60 dark:text-white/60">
-            <span className="hidden lg:inline">Status</span>
-            <Select
-              value={tab}
-              onChange={(e) => setTab(e.target.value as "all" | OrderStatus)}
-              className="min-w-36"
-            >
-              {TABS.map((t) => (
-                <option key={t} value={t}>
-                  {t === "all" ? "All" : STATUS_LABELS[t]} ({counts[t] ?? 0})
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-black/60 dark:text-white/60">
-            <span className="hidden lg:inline">Payment</span>
-            <Select
-              value={payFilter}
-              onChange={(e) => setPayFilter(e.target.value as PayFilter)}
-              className="min-w-36"
-            >
-              {PAY_FILTERS.map(({ key, label }) => (
-                <option key={key} value={key}>
-                  {label} ({payCounts[key] ?? 0})
-                </option>
-              ))}
-            </Select>
-          </label>
-          <div className="w-full text-center text-sm text-black/60 dark:text-white/60 lg:ml-auto lg:w-auto lg:text-left">
-            Revenue:{" "}
-            <span className="font-semibold text-black dark:text-white">
-              {formatCurrency(filteredRevenue, currency)}
-            </span>
-            {filteredOutstanding > 0.005 && (
-              <>
-                <span className="mx-2 text-black/25 dark:text-white/25">·</span>
-                Outstanding:{" "}
-                <span className="font-semibold text-amber-600 dark:text-amber-300">
-                  {formatCurrency(filteredOutstanding, currency)}
-                </span>
-              </>
-            )}
-          </div>
-        </div>
-
-      <div className="shrink-0">
-        <TableToolbar
-          query={ctl.query}
-          onQuery={ctl.setQuery}
-          placeholder="Search order #, invoice, customer or product…"
-          from={ctl.from}
-          to={ctl.to}
-          onFrom={ctl.setFrom}
-          onTo={ctl.setTo}
-          hasDateFilter={ctl.hasDateFilter}
-          onClearDates={ctl.clearDates}
-          searchHiddenOnMobile
+      <Sheet
+        open={newOpen}
+        onClose={() => setNewOpen(false)}
+        title="New order"
+        description="Stays open after each sale, ready for the next customer"
+      >
+        <ManualOrderForm
+          layout="sheet"
+          products={form.products}
+          customers={form.customers}
+          users={form.users}
+          balances={form.balances}
+          dues={form.dues}
+          settings={settings}
         />
-      </div>
-
-      {selected.size > 0 && (
-        <div className="mb-3 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm">
-          <span className="font-semibold text-black dark:text-white">
-            {selected.size} selected
-          </span>
-          {selectedOutstanding > 0.005 && (
-            <span className="text-black/60 dark:text-white/60">
-              · {formatCurrency(selectedOutstanding, currency)} to collect
-            </span>
-          )}
-          <div className="ml-auto flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setSelected(new Set());
-                lastPickedRef.current = null;
-              }}
-              disabled={bulkBusy}
-            >
-              Clear
-            </Button>
-            <Button
-              size="sm"
-              onClick={markSelectedPaid}
-              disabled={bulkBusy || payableIds.length === 0}
-              loading={bulkBusy}
-              className="bg-emerald-500 text-white hover:bg-emerald-600"
-            >
-              {!bulkBusy && <Check className="h-4 w-4" />}
-              {payableIds.length === 0
-                ? "All paid"
-                : `Mark ${payableIds.length} paid`}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      <TableScroll>
-        <table className="w-full min-w-[64rem] text-sm">
-          <thead className={stickyHead}>
-            <tr className="border-b border-black/10 text-left text-xs text-black/50 dark:border-white/10 dark:text-white/50">
-              <th className="w-10 p-3">
-                <input
-                  ref={selectAllRef}
-                  type="checkbox"
-                  checked={allPageSelected}
-                  onChange={toggleSelectPage}
-                  disabled={pageIds.length === 0}
-                  className="h-4 w-4 accent-yellow-400"
-                  aria-label="Select all orders on this page"
-                />
-              </th>
-              <SortHeader label="Order" sortKey="order" activeKey={ctl.sortKey} dir={ctl.dir} onSort={ctl.toggleSort} />
-              <SortHeader label="Customer" sortKey="customer" activeKey={ctl.sortKey} dir={ctl.dir} onSort={ctl.toggleSort} />
-              <th className="p-3">Type</th>
-              <th className="p-3">Items</th>
-              <SortHeader label="Total" sortKey="total" activeKey={ctl.sortKey} dir={ctl.dir} onSort={ctl.toggleSort} defaultDir="desc" />
-              <th className="p-3">Payment</th>
-              <th className="p-3">Status</th>
-              <SortHeader label="Date" sortKey="date" activeKey={ctl.sortKey} dir={ctl.dir} onSort={ctl.toggleSort} defaultDir="desc" />
-              <th className="p-3">Update</th>
-              <th className="p-3">Delivery</th>
-              <th className="p-3">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="text-black/75 dark:text-white/75">
-            {ctl.rows.length === 0 && (
-              <tr>
-                <td colSpan={12} className="p-8 text-center text-black/50 dark:text-white/50">
-                  No orders.
-                </td>
-              </tr>
-            )}
-            {pageItems.map((o, i) => (
-              <tr
-                key={o.id}
-                onClick={() => router.push(`/admin/orders/${o.id}`)}
-                className={`cursor-pointer border-b border-black/10 last:border-0 hover:bg-yellow-400/10 dark:border-white/10 ${
-                  selected.has(o.id) ? "bg-yellow-400/10" : ""
-                }`}
-              >
-                <td className="p-3" onClick={(e) => e.stopPropagation()}>
-                  <input
-                    type="checkbox"
-                    checked={selected.has(o.id)}
-                    onChange={(e) =>
-                      toggleSelect(i, pageItems, (e.nativeEvent as MouseEvent).shiftKey === true)
-                    }
-                    className="h-4 w-4 accent-yellow-400"
-                    aria-label={`Select order ${o.order_number}`}
-                  />
-                </td>
-                <td className="p-3">
-                  <span className="font-medium text-black underline decoration-yellow-400 underline-offset-4 dark:text-white">
-                    {o.order_number}
-                  </span>
-                </td>
-                <td className="p-3">
-                  {o.customer_name}
-                  {o.is_manual && <span className="ml-1 text-[10px] text-black/50 dark:text-white/50">(walk-in)</span>}
-                </td>
-                <td className="p-3 capitalize">{o.order_type}</td>
-                <td className="p-3">{o.order_items?.length ?? 0}</td>
-                <td className="num p-3">{formatCurrency(o.total_amount, currency)}</td>
-                <td className="p-3 whitespace-nowrap">
-                  <div className="flex flex-col gap-1">
-                    <span title={formatPaymentMethod(o, currency)}>{paymentMethodLabel(o.payment_method)}</span>
-                    <span
-                      className={`inline-flex w-fit rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                        payStatusOf(o) === "paid"
-                          ? "border-emerald-200 bg-emerald-100 text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/15 dark:text-emerald-200"
-                          : "border-amber-200 bg-amber-100 text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/15 dark:text-amber-200"
-                      }`}
-                    >
-                      {payStatusOf(o) === "paid"
-                        ? "Paid"
-                        : payStatusOf(o) === "partial"
-                          ? `Partial · ${formatCurrency(Math.max(Number(o.total_amount) - Number(o.amount_paid ?? 0), 0), currency)} left`
-                          : "Unpaid"}
-                    </span>
-                  </div>
-                </td>
-                <td className="p-3">
-                  <OrderStatusBadge status={statusOf(o)} />
-                </td>
-                <td className="p-3 whitespace-nowrap text-xs text-black/50 dark:text-white/50">{formatDateTime(o.created_at)}</td>
-                <td className="p-3" onClick={(e) => e.stopPropagation()}>
-                  <Select
-                    value={statusOf(o)}
-                    disabled={pending}
-                    onChange={(e) => changeStatus(o.id, e.target.value as OrderStatus)}
-                    className="min-w-36"
-                  >
-                    {(() => {
-                      // "Completed" (delivered) is inline-settable for walk-in/manual
-                      // pickups (no OTP needed). Online pickups still complete via the
-                      // detail page so the OTP can be verified.
-                      const available = adminSettableStatuses(o.order_type).filter(
-                        (s) => !(o.order_type === "pickup" && s === "delivered" && !o.is_manual)
-                      );
-                      const options = available.includes(statusOf(o)) ? available : [statusOf(o), ...available];
-                      return options.map((s) => (
-                        <option key={s} value={s}>
-                          {statusLabel(s, o.order_type)}
-                        </option>
-                      ));
-                    })()}
-                  </Select>
-                </td>
-                <td className="p-3" onClick={(e) => e.stopPropagation()}>
-                  {o.order_type === "delivery" ? (
-                    <Select
-                      value={o.delivery_person_id ?? ""}
-                      disabled={pending}
-                      onChange={(e) => assign(o.id, e.target.value)}
-                      className="min-w-40"
-                    >
-                      <option value="">Unassigned</option>
-                      {deliveryPeople.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.full_name ?? "Staff"}
-                        </option>
-                      ))}
-                    </Select>
-                  ) : (
-                    <span className="text-xs text-black/40 dark:text-white/40">—</span>
-                  )}
-                </td>
-                <td className="p-3" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex items-center gap-1.5 whitespace-nowrap">
-                    {payStatusOf(o) !== "paid" && (
-                      <button
-                        onClick={() => markPaid(o.id)}
-                        disabled={pending}
-                        className="rounded-md bg-emerald-500 px-2 py-1 text-xs font-medium text-white transition hover:bg-emerald-600 disabled:opacity-50"
-                      >
-                        Mark paid
-                      </button>
-                    )}
-                    <button
-                      onClick={() => setInvoiceTarget(o)}
-                      disabled={pending}
-                      title="View invoice"
-                      className="grid h-7 w-7 place-items-center rounded-md border border-black/10 text-black/60 transition hover:bg-black/5 hover:text-black disabled:opacity-50 dark:border-white/10 dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white"
-                    >
-                      <FileText className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      onClick={() => setDeleteTarget(o)}
-                      disabled={pending}
-                      title="Delete order"
-                      className="grid h-7 w-7 place-items-center rounded-md border border-black/10 text-red-500 transition hover:bg-red-500/10 disabled:opacity-50 dark:border-white/10"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </TableScroll>
-        <div className="shrink-0">
-          <Pagination page={page} totalPages={totalPages} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />
-        </div>
-      </div>
+      </Sheet>
 
       <Modal
         open={!!invoiceTarget}
         onClose={() => setInvoiceTarget(null)}
-        title={`Invoice · ${invoiceTarget?.order_number ?? ""}`}
+        title={`Invoice ${invoiceTarget?.invoice_number ?? invoiceTarget?.order_number ?? ""}`}
+        className="max-w-2xl"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setInvoiceTarget(null)}>
+              Close
+            </Button>
+            <Button onClick={() => window.print()}>
+              <Printer /> Print
+            </Button>
+          </>
+        }
       >
         {invoiceTarget && (
-          <>
-            <div className="rounded-lg bg-white p-4">
-              <Invoice order={invoiceTarget} settings={settings} />
-            </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setInvoiceTarget(null)}>
-                Close
-              </Button>
-              <Button variant="dark" onClick={() => window.print()}>
-                <Printer className="h-4 w-4" /> Print
-              </Button>
-            </div>
-          </>
+          <div className="rounded-card bg-white p-4">
+            <Invoice order={invoiceTarget} settings={settings} />
+          </div>
         )}
       </Modal>
-
-      {/* Dedicated print source — only this renders when the dialog's Print is used. */}
       {invoiceTarget && (
         <PrintPortal>
           <Invoice order={invoiceTarget} settings={settings} />
         </PrintPortal>
       )}
 
-      <Modal open={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="Delete order?">
-        <p className="mb-4 text-sm text-gray-300">
-          This permanently deletes order{" "}
-          <span className="font-semibold text-white">{deleteTarget?.order_number}</span> and its items.
-          Any stock it was holding is returned to inventory. This cannot be undone.
-        </p>
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={deleting}>
-            Cancel
-          </Button>
-          <Button variant="danger" onClick={confirmDelete} disabled={deleting} loading={deleting}>
-            Delete order
-          </Button>
-        </div>
-      </Modal>
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title={`Delete ${deleteTarget?.order_number ?? "order"}?`}
+        description="The order and its items are removed, and any stock it held goes back to inventory. This can't be undone."
+        confirmLabel="Delete order"
+        destructive
+        loading={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
 
-      <Modal open={!!cancelTarget} onClose={() => setCancelTarget(null)} title="Cancel order">
-        <p className="mb-3 text-sm text-gray-300">
-          Cancelling order <span className="font-semibold text-white">{cancelTarget?.order_number}</span> returns its
-          stock to inventory. Tell the customer why — this reason is saved with the order.
-        </p>
-        <Input
-          value={cancelReason}
-          onChange={(e) => setCancelReason(e.target.value)}
-          placeholder="e.g. item out of stock"
-          className="mb-4 w-full"
-          autoFocus
-        />
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={() => setCancelTarget(null)} disabled={pending}>
-            Back
-          </Button>
-          <Button variant="danger" onClick={confirmCancel} disabled={pending || !cancelReason.trim()} loading={pending}>
-            Cancel order
-          </Button>
-        </div>
+      <Modal
+        open={!!cancelTarget}
+        onClose={() => setCancelTarget(null)}
+        title={`Cancel ${cancelTarget?.order_number ?? "order"}`}
+        description="Its stock goes back to inventory. The customer sees the reason"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCancelTarget(null)} disabled={pending}>
+              Back
+            </Button>
+            <Button variant="danger" onClick={confirmCancel} disabled={!cancelReason.trim()} loading={pending}>
+              Cancel order
+            </Button>
+          </>
+        }
+      >
+        <Field label="Reason">
+          <Input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="e.g. Out of stock" autoFocus />
+        </Field>
       </Modal>
-    </div>
+    </Page>
   );
 }

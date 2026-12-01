@@ -37,16 +37,16 @@ export function CashDriftAlert({ drift, currency }: { drift: CashDrift; currency
   }
 
   return (
-    <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-400/25 dark:bg-amber-400/10">
+    <div className="rounded-panel border border-warn/25 bg-warn/[0.06] p-4">
       <div className="flex flex-wrap items-start gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-amber-400 text-black">
-          <AlertTriangle className="h-5 w-5" />
+        <span className="grid size-8 shrink-0 place-items-center rounded-control bg-warn/15 text-warn">
+          <AlertTriangle className="size-4" />
         </span>
         <div className="min-w-0 flex-1 space-y-2">
-          <h3 className="text-sm font-bold text-stone-900 dark:text-white">
+          <h3 className="text-sm font-medium text-fg">
             Your cash drawer is {formatCurrency(drift.total, currency)} lighter than Cash Income says
           </h3>
-          <p className="text-sm text-stone-700 dark:text-stone-300">
+          <p className="text-sm text-fg">
             Customers topped up their store credit by UPI or bank transfer and took that money back
             out as cash. Neither half is a sale, so the income split never noticed — but the shop
             really did swap its own cash for their UPI money.
@@ -57,7 +57,7 @@ export function CashDriftAlert({ drift, currency }: { drift: CashDrift; currency
             {drift.bank >= 0.5 && <DriftLeg to="Bank" amount={drift.bank} currency={currency} />}
           </div>
 
-          <p className="text-xs text-stone-600 dark:text-stone-400">
+          <p className="text-xs text-fg-2">
             Across {drift.days.length} {drift.days.length === 1 ? "day" : "days"}
             {latest ? `, most recently ${formatDate(latest.date)}` : null}. Recording it moves the
             amount between the two figures without changing your total income, and each entry is
@@ -75,8 +75,8 @@ export function CashDriftAlert({ drift, currency }: { drift: CashDrift; currency
 
 function DriftLeg({ to, amount, currency }: { to: string; amount: number; currency: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-white/60 px-2.5 py-1 text-sm font-semibold text-stone-800 dark:bg-black/30 dark:text-stone-100">
-      Cash <ArrowRight className="h-3.5 w-3.5 text-stone-500" /> {to}
+    <span className="inline-flex items-center gap-1.5 rounded-lg border border-warn/30 px-2.5 py-1 text-sm font-medium bg-black/30 text-fg">
+      Cash <ArrowRight className="h-3.5 w-3.5 text-fg-3" /> {to}
       <span className="num">{formatCurrency(amount, currency)}</span>
     </span>
   );
