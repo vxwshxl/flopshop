@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { publicOrigin } from "@/lib/utils/origin";
 
 function safeRedirect(redirect: string | null, origin: string) {
   if (!redirect) return "/";
@@ -15,7 +16,8 @@ function safeRedirect(redirect: string | null, origin: string) {
 
 // Handles the email-confirmation / OAuth code exchange.
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
+  const origin = publicOrigin(request);
   const code = searchParams.get("code");
   const redirect = safeRedirect(searchParams.get("redirect"), origin);
 

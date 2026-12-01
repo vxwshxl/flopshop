@@ -3,8 +3,9 @@
 import { execSync } from "node:child_process";
 
 const PSQL = "/Applications/Postgres.app/Contents/Versions/latest/bin/psql";
-const CONN =
-  "postgresql://postgres.lxpjbfeenounxnancxec:flopshop%402026@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres?sslmode=require";
+// Connection string from the environment, e.g. DATABASE_URL=postgresql://… node scripts/enrich-products.mjs
+const CONN = process.env.DATABASE_URL;
+if (!CONN) throw new Error("Set DATABASE_URL to the Postgres connection string.");
 const UA = "FlopShop/1.0 (hostel snack shop; product enrichment)";
 const FIELDS =
   "code,product_name,brands,quantity,categories,image_front_url,image_url,ingredients_text,nutriments";
