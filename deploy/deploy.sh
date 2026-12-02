@@ -44,5 +44,7 @@ pm2 startOrReload ecosystem.config.cjs --update-env >/dev/null
 pm2 save >/dev/null
 sleep 3
 curl -fsS -o /dev/null -w "• Health: %{http_code}\n" http://127.0.0.1:3050/
+# Warm the server so the first real visitor doesn't pay the cold start.
+for p in / /login /cart /admin /delivery; do curl -s -o /dev/null http://127.0.0.1:3050\$p; done
 echo "• Live: \$(git rev-parse --short HEAD)"
 REMOTE

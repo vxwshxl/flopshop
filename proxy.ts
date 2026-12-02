@@ -1,8 +1,15 @@
-import { type NextRequest } from "next/server";
+import { type NextFetchEvent, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
+import { isBot, pageName, trackVisit } from "@/lib/visits";
 
 // Next.js 16 renamed the "middleware" convention to "proxy".
-export async function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest, event: NextFetchEvent) {
+  // Bots rarely run scripts, so their page views are counted here (browsers
+  // count from the page: components/PageTracker). In the background: the
+  // response never waits on it.
+  if (request.method === "GET" && !request.headers.has("rsc") && isBot(request.headers.get("user-agent"))) {
+    event.waitUntil(trackVisit(pageName(request.nextUrl.pathname), true));
+  }
   return await updateSession(request);
 }
 
@@ -19,6 +26,6 @@ export const config = {
      * profiles lookup, so the PWA/static files below (service worker, manifest,
      * icons, fonts, robots) are excluded too — none of them are access-gated.
      */
-    "/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.json|robots.txt|sitemap.xml|auth/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff2?|ttf|txt|xml)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/track|sw.js|manifest.json|robots.txt|sitemap.xml|auth/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff2?|ttf|txt|xml)$).*)",
   ],
 };

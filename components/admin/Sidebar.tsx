@@ -21,11 +21,12 @@ import {
   Contact,
   Users,
   Store,
+  Hotel,
+  Eye,
   Settings,
   LogOut,
   Menu,
   X,
-  ExternalLink,
   User as UserIcon,
 } from "lucide-react";
 import { PushBell } from "@/components/PushBell";
@@ -41,7 +42,13 @@ interface NavItem {
 }
 
 const sections: { title?: string; items: NavItem[] }[] = [
-  { title: "Overview", items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }] },
+  {
+    title: "Overview",
+    items: [
+      { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/admin/impressions", label: "Impressions", icon: Eye },
+    ],
+  },
   {
     title: "Sell",
     items: [
@@ -74,7 +81,7 @@ const sections: { title?: string; items: NavItem[] }[] = [
     items: [
       { href: "/admin/customers", label: "Customers", icon: Contact },
       { href: "/admin/users", label: "Users", icon: Users },
-      { href: "/admin/hostels", label: "Hostels", icon: Store },
+      { href: "/admin/hostels", label: "Hostels", icon: Hotel },
     ],
   },
   { items: [{ href: "/admin/settings", label: "Settings", icon: Settings }] },
@@ -159,7 +166,7 @@ function FooterLinks() {
   return (
     <div className="flex flex-col gap-0.5 border-t border-line p-3">
       <Link href="/" className={row}>
-        <ExternalLink className="size-4 text-fg-3" /> View store
+        <Store className="size-4 text-fg-3" /> View store
       </Link>
       <form action="/auth/signout" method="post">
         <button className={row}>
@@ -233,7 +240,7 @@ function AccountMenu({ user }: { user: AdminUser | null }) {
               <Truck className="size-4" /> Delivery panel
             </Link>
             <Link href="/" onClick={() => setOpen(false)} className={item}>
-              <ExternalLink className="size-4" /> View store
+              <Store className="size-4" /> View store
             </Link>
           </div>
           <form action="/auth/signout" method="post" className="border-t border-line p-2">
