@@ -1,5 +1,6 @@
 import { formatCurrency } from "@/lib/utils/formatters";
 import { sharePct } from "@/components/admin/chart-theme";
+import { HUE_CYCLE, HUE_HEX } from "@/components/admin/hues";
 import { InsightTrigger } from "@/components/admin/dashboard/Insights";
 
 /**
@@ -43,8 +44,8 @@ export function CategoryPie({
           </div>
           <div className="h-1 overflow-hidden rounded-full bg-white/[0.05]">
             <div
-              className={i === 0 ? "h-full rounded-full bg-accent" : "h-full rounded-full bg-fg-3"}
-              style={{ width: `${Math.max((d.value / max) * 100, 2)}%` }}
+              className="h-full rounded-full"
+              style={{ width: `${Math.max((d.value / max) * 100, 2)}%`, background: HUE_HEX[HUE_CYCLE[i % HUE_CYCLE.length]] }}
             />
           </div>
         </div>

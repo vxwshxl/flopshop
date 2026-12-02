@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
+import { visualFor, type Hue } from "@/components/admin/hues";
 
 /**
  * Building blocks every admin screen is made of. They carry the console's
@@ -68,6 +69,8 @@ export function Panel({
   className,
   bodyClassName,
   flush = false,
+  icon,
+  hue,
 }: {
   title?: React.ReactNode;
   description?: React.ReactNode;
@@ -76,14 +79,27 @@ export function Panel({
   className?: string;
   bodyClassName?: string;
   flush?: boolean;
+  /** Icon in a tinted chip before the title. Picked from the title when left out; false for none. */
+  icon?: LucideIcon | false;
+  hue?: Hue;
 }) {
+  const auto = visualFor(title);
+  const Icon = icon === false ? null : (icon ?? auto?.icon ?? null);
+  const tint = hue ?? auto?.hue ?? "sky";
   return (
     <section className={cn("min-w-0 rounded-panel border border-line bg-surface", className)}>
       {(title || actions) && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-4 sm:px-5">
-          <div className="min-w-0">
-            {title && <h2 className="text-[15px] font-medium text-fg">{title}</h2>}
-            {description && <p className="mt-0.5 text-[13px] text-fg-3">{description}</p>}
+          <div className={cn("flex min-w-0 items-center gap-3", `hue-${tint}`)}>
+            {Icon && (
+              <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-[var(--h-soft)] text-[var(--h-text)]">
+                <Icon className="size-[18px]" />
+              </span>
+            )}
+            <div className="min-w-0">
+              {title && <h2 className="text-[15px] font-medium text-fg">{title}</h2>}
+              {description && <p className="mt-0.5 text-[13px] text-fg-3">{description}</p>}
+            </div>
           </div>
           {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </div>
@@ -115,38 +131,77 @@ export function Stat({
   href,
   interactive = false,
   className,
+  icon,
+  hue,
 }: {
   label: React.ReactNode;
   value: React.ReactNode;
   hint?: React.ReactNode;
   tone?: "ok" | "warn" | "danger";
+  /** The page's hero figure: a FlopShop-yellow card. One per page. */
   emphasis?: boolean;
   href?: string;
   /** Hover look for a card wrapped in a click target (e.g. an insight trigger). */
   interactive?: boolean;
   className?: string;
+  /** Icon tile and hue; picked from the label when left out. */
+  icon?: LucideIcon;
+  hue?: Hue;
 }) {
+  const auto = visualFor(label);
+  const Icon = icon ?? auto?.icon ?? null;
+  const tint = hue ?? (tone === "danger" || tone === "warn" ? "brick" : auto?.hue ?? "sky");
+  const hero = emphasis;
   const body = (
     <>
-      <p className="truncate text-[13px] text-fg-2">{label}</p>
+      {/* Soft shapes in the corner carry the card's hue (NBSS's stat tile). */}
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute -right-7 -top-7 size-24 rotate-[18deg] rounded-[26px] transition-transform duration-500 group-hover/stat:rotate-[30deg]",
+          hero ? "bg-white/30" : "bg-[var(--h-soft)]"
+        )}
+      />
+      <span
+        aria-hidden
+        className={cn("pointer-events-none absolute -right-2.5 top-10 size-10 rounded-full border-[5px]", hero ? "border-black/10" : "border-[var(--h-line)]")}
+      />
+      <div className="relative flex min-w-0 items-center gap-2.5">
+        {Icon && (
+          <span
+            className={cn(
+              "grid size-8 shrink-0 place-items-center rounded-[10px]",
+              hero ? "bg-black text-accent" : "bg-[var(--h)] text-black shadow-[0_6px_16px_-8px_var(--h)]"
+            )}
+          >
+            <Icon className="size-4" strokeWidth={2.25} />
+          </span>
+        )}
+        <p className={cn("truncate text-[13px] font-medium", hero ? "text-black/70" : "text-fg-2")}>{label}</p>
+      </div>
       <p
         className={cn(
-          "stat-value mt-2 font-mono font-medium tracking-[-0.01em]",
-          emphasis ? "text-accent" : tone === "warn" ? "text-warn" : tone === "danger" ? "text-danger" : tone === "ok" ? "text-ok" : "text-fg"
+          "stat-value relative mt-3 font-mono font-semibold tracking-[-0.01em]",
+          hero ? "text-black" : tone === "warn" ? "text-warn" : tone === "danger" ? "text-danger" : tone === "ok" ? "text-ok" : "text-fg"
         )}
       >
         {value}
       </p>
-      {hint && <div className="mt-1 truncate text-xs text-fg-3">{hint}</div>}
+      {hint && <div className={cn("relative mt-1 truncate text-xs", hero ? "text-black/65" : "text-fg-3")}>{hint}</div>}
     </>
   );
   const base = cn(
-    "stat-card min-w-0 rounded-card border border-line bg-surface p-4",
-    interactive && "h-full cursor-pointer transition-colors hover:border-line-2 hover:bg-surface-2",
+    `hue-${tint}`,
+    "stat-card group/stat relative isolate min-w-0 overflow-hidden rounded-card border p-4",
+    hero
+      ? "stat-hero border-transparent bg-[linear-gradient(140deg,#ffe27a,#f5c518_55%,#dca70a)] shadow-[0_18px_40px_-22px_#f5c518]"
+      : "border-line bg-surface",
+    interactive && "h-full cursor-pointer transition-[transform,border-color,background-color] hover:-translate-y-0.5",
+    interactive && !hero && "hover:border-[var(--h-line)]",
     className
   );
   return href ? (
-    <Link href={href} className={cn(base, "focus-ring block transition-colors hover:border-line-2 hover:bg-surface-2")}>
+    <Link href={href} className={cn(base, "focus-ring block transition-[transform,border-color] hover:-translate-y-0.5", !hero && "hover:border-[var(--h-line)]")}>
       {body}
     </Link>
   ) : (

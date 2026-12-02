@@ -398,7 +398,7 @@ export function OrdersTable({
                   type="button"
                   onClick={() => url.set({ status: s === "all" ? null : s })}
                   className={`focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control px-2.5 text-[13px] transition-colors ${
-                    status === s ? "bg-surface-3 text-fg" : "text-fg-2 hover:bg-surface-2 hover:text-fg"
+                    status === s ? "bg-accent font-medium text-accent-ink [&>span]:text-accent-ink/65" : "text-fg-2 hover:bg-surface-2 hover:text-fg"
                   }`}
                 >
                   {s === "all" ? "All" : STATUS_LABELS[s]}

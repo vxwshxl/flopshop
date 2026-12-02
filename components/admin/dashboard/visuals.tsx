@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils/cn";
 import { formatCurrency } from "@/lib/utils/formatters";
 import { sharePct } from "@/components/admin/chart-theme";
+import { HUE_CYCLE, HUE_HEX } from "@/components/admin/hues";
 import type { MoneyMixData, OrderTypes, TopCustomer, TopProduct } from "./types";
 
 /**
@@ -14,9 +15,9 @@ const money = (n: number, c: string) => formatCurrency(Math.round(Number(n) || 0
 // ── How the money came in: one stacked bar, then a line per part ────────────
 const MIX = [
   { key: "cash", label: "Cash", swatch: "bg-accent" },
-  { key: "upi", label: "UPI and bank", swatch: "bg-[#a2a2ab]" },
-  { key: "wallet", label: "Wallet credit", swatch: "bg-[#5c5c64]" },
-  { key: "owed", label: "Still owed", swatch: "bg-warn/70" },
+  { key: "upi", label: "UPI and bank", swatch: "bg-[#4aa3ff]" },
+  { key: "wallet", label: "Wallet credit", swatch: "bg-[#2ec4b6]" },
+  { key: "owed", label: "Still owed", swatch: "bg-[#ff7a59]" },
 ] as const;
 
 export function MoneyMix({ mix, currency, className }: { mix: MoneyMixData; currency: string; className?: string }) {
@@ -67,8 +68,8 @@ export function TypeSplit({ types, currency }: { types: OrderTypes; currency: st
         </span>
       </div>
       <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full">
-        {pickup.n > 0 && <div className="h-full rounded-l-full bg-fg-2" style={{ width: `${share}%` }} />}
-        {delivery.n > 0 && <div className="h-full flex-1 rounded-r-full bg-[#45454c]" />}
+        {pickup.n > 0 && <div className="h-full rounded-l-full bg-[#4aa3ff]" style={{ width: `${share}%` }} />}
+        {delivery.n > 0 && <div className="h-full flex-1 rounded-r-full bg-[#2ec4b6]" />}
       </div>
       <div className="flex justify-between font-mono text-xs tabular-nums text-fg-3">
         <span>{money(pickup.revenue, currency)}</span>
@@ -91,7 +92,7 @@ export function HourBars({ hours }: { hours: number[] }) {
       <div className="flex h-20 items-end gap-[3px]">
         {hours.map((n, h) => (
           <div key={h} className="flex h-full flex-1 items-end" title={`${hourLabel(h)}: ${n} ${n === 1 ? "order" : "orders"}`}>
-            <div className={cn("w-full rounded-t-[2px]", h === peak ? "bg-accent" : n ? "bg-fg-3" : "bg-white/[0.05]")} style={{ height: n ? `${Math.max((n / max) * 100, 6)}%` : "3px" }} />
+            <div className={cn("w-full rounded-t-[2px]", h === peak ? "bg-accent" : n ? "bg-[#4aa3ff]/70" : "bg-white/[0.05]")} style={{ height: n ? `${Math.max((n / max) * 100, 6)}%` : "3px" }} />
           </div>
         ))}
       </div>
@@ -136,7 +137,7 @@ export function ProductRanks({ items, currency, limit = 8 }: { items: TopProduct
             </div>
             <div className="flex items-center gap-3 pl-6">
               <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/[0.05]">
-                <div className={cn("h-full rounded-full", i === 0 ? "bg-accent" : "bg-fg-3")} style={{ width: `${Math.max((Number(p.revenue) / max) * 100, 2)}%` }} />
+                <div className="h-full rounded-full" style={{ width: `${Math.max((Number(p.revenue) / max) * 100, 2)}%`, background: HUE_HEX[HUE_CYCLE[i % HUE_CYCLE.length]] }} />
               </div>
               <span className="w-28 shrink-0 text-right font-mono text-[11px] tabular-nums text-fg-3">
                 {Number(p.qty)} sold · {Math.round(margin)}%
@@ -158,7 +159,7 @@ export function CustomerRanks({ items, currency, limit = 6 }: { items: TopCustom
         return (
           <li key={`${c.name}-${i}`}>
             <Link href={href} className="focus-ring -mx-2 flex items-center gap-3 rounded-control px-2 py-2 transition-colors hover:bg-surface-2">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-3 text-xs font-medium text-fg-2">
+              <span className={cn("grid size-8 shrink-0 place-items-center rounded-full bg-[var(--h-soft)] text-xs font-semibold text-[var(--h-text)]", `hue-${HUE_CYCLE[(i + 3) % HUE_CYCLE.length]}`)}>
                 {c.name.trim().slice(0, 1).toUpperCase() || "?"}
               </span>
               <span className="min-w-0 flex-1">

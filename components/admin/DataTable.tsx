@@ -635,12 +635,12 @@ export function Segmented<V extends string>({
               // Equal shares of the row when it spans; they still scroll if they can't fit.
               fill === "always" ? "flex-1 basis-0" : fill === "mobile" && "flex-1 basis-0 sm:flex-none sm:basis-auto",
               size === "sm" ? "h-7 text-xs" : "h-8 text-[13px]",
-              active ? "bg-surface-3 text-fg shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]" : "text-fg-2 hover:text-fg"
+              active ? "bg-accent font-medium text-accent-ink shadow-[0_4px_14px_-6px_rgba(245,197,24,0.6)]" : "text-fg-2 hover:bg-surface-3 hover:text-fg"
             )}
           >
             {o.label}
             {o.count !== undefined && (
-              <span className={cn("font-mono text-[11px] tabular-nums", active ? "text-fg-2" : "text-fg-3")}>{o.count}</span>
+              <span className={cn("font-mono text-[11px] tabular-nums", active ? "text-accent-ink/65" : "text-fg-3")}>{o.count}</span>
             )}
           </button>
         );

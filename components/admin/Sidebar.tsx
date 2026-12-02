@@ -32,6 +32,7 @@ import {
 import { PushBell } from "@/components/PushBell";
 import { ShopStatusHeaderToggle } from "@/components/admin/ShopStatusHeaderToggle";
 import { cn } from "@/lib/utils/cn";
+import type { Hue } from "@/components/admin/hues";
 
 interface NavItem {
   href: string;
@@ -41,9 +42,10 @@ interface NavItem {
   also?: string[];
 }
 
-const sections: { title?: string; items: NavItem[] }[] = [
+const sections: { title?: string; hue: Hue; items: NavItem[] }[] = [
   {
     title: "Overview",
+    hue: "gold",
     items: [
       { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
       { href: "/admin/impressions", label: "Impressions", icon: Eye },
@@ -51,6 +53,7 @@ const sections: { title?: string; items: NavItem[] }[] = [
   },
   {
     title: "Sell",
+    hue: "sky",
     items: [
       { href: "/admin/orders", label: "Orders", icon: ShoppingBag },
       { href: "/admin/delivery", label: "Delivery", icon: Bike },
@@ -59,6 +62,7 @@ const sections: { title?: string; items: NavItem[] }[] = [
   },
   {
     title: "Stock",
+    hue: "jade",
     items: [
       { href: "/admin/products", label: "Products", icon: Package },
       { href: "/admin/purchases", label: "Purchases", icon: Truck },
@@ -68,6 +72,7 @@ const sections: { title?: string; items: NavItem[] }[] = [
   },
   {
     title: "Money",
+    hue: "plum",
     items: [
       { href: "/admin/cashbook", label: "Cash book", icon: BookOpen },
       { href: "/admin/reports", label: "Reports", icon: BarChart3 },
@@ -78,13 +83,14 @@ const sections: { title?: string; items: NavItem[] }[] = [
   },
   {
     title: "People",
+    hue: "teal",
     items: [
       { href: "/admin/customers", label: "Customers", icon: Contact },
       { href: "/admin/users", label: "Users", icon: Users },
       { href: "/admin/hostels", label: "Hostels", icon: Hotel },
     ],
   },
-  { items: [{ href: "/admin/settings", label: "Settings", icon: Settings }] },
+  { hue: "brick", items: [{ href: "/admin/settings", label: "Settings", icon: Settings }] },
 ];
 
 const allHrefs = sections.flatMap((s) => s.items.map((i) => i.href));
@@ -119,7 +125,7 @@ function NavRow({ item, active }: { item: NavItem; active: boolean }) {
         pending && !active && "opacity-80"
       )}
     >
-      <Icon className="size-4 shrink-0" />
+      <Icon className={cn("size-4 shrink-0", !on && "text-[var(--h-text)]")} />
       <span className="truncate">{item.label}</span>
     </span>
   );
@@ -145,7 +151,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav className="flex flex-col gap-4 px-3 py-4">
       {sections.map((section, i) => (
-        <div key={section.title ?? `s${i}`} className="flex flex-col gap-0.5">
+        <div key={section.title ?? `s${i}`} className={cn("flex flex-col gap-0.5", `hue-${section.hue}`)}>
           {section.title && (
             <p className="mb-1 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-fg-3">{section.title}</p>
           )}
@@ -166,11 +172,11 @@ function FooterLinks() {
   return (
     <div className="flex flex-col gap-0.5 border-t border-line p-3">
       <Link href="/" className={row}>
-        <Store className="size-4 text-fg-3" /> View store
+        <Store className="size-4 text-[#f5c518]" /> View store
       </Link>
       <form action="/auth/signout" method="post">
         <button className={row}>
-          <LogOut className="size-4 text-fg-3" /> Sign out
+          <LogOut className="size-4 text-[#ff7a59]" /> Sign out
         </button>
       </form>
     </div>

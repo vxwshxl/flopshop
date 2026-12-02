@@ -368,3 +368,38 @@ input[type="number"] {
 @media (max-width: 640px) {
   .invoice-sheet { padding: 18px; font-size: 12px; }
 }
+
+/* ============ Hues (as the NBSS console has them) ============
+   Each figure and panel carries one hue: a solid icon tile, a soft corner
+   shape, a tinted chip. The card stays dark so the number is still the
+   loudest thing on it; the colour is what lets you find the same tile again
+   without reading it. Set one with .hue-gold etc.; components read
+   --h (solid), --h-soft (tint), --h-line (ring) and --h-text (on dark). */
+:root {
+  --hue-gold: #f5c518;
+  --hue-jade: #34c77b;
+  --hue-sky: #4aa3ff;
+  --hue-brick: #ff7a59;
+  --hue-plum: #a78bfa;
+  --hue-teal: #2ec4b6;
+  --hue-rose: #ff6b9a;
+}
+.hue-gold  { --h: var(--hue-gold); }
+.hue-jade  { --h: var(--hue-jade); }
+.hue-sky   { --h: var(--hue-sky); }
+.hue-brick { --h: var(--hue-brick); }
+.hue-plum  { --h: var(--hue-plum); }
+.hue-teal  { --h: var(--hue-teal); }
+.hue-rose  { --h: var(--hue-rose); }
+.hue-gold, .hue-jade, .hue-sky, .hue-brick, .hue-plum, .hue-teal, .hue-rose {
+  --h-soft: color-mix(in oklab, var(--h) 15%, transparent);
+  --h-line: color-mix(in oklab, var(--h) 30%, transparent);
+  --h-text: color-mix(in oklab, var(--h) 82%, white);
+}
+
+/* The one hero figure of a page: FlopShop yellow, dark ink. Status colours
+   inside it are pulled darker so they still read on yellow. */
+.stat-hero .text-ok { color: #0a6b3b; }
+.stat-hero .text-danger { color: #a3261b; }
+.stat-hero .text-warn { color: #8a3d00; }
+.stat-hero .text-fg-2, .stat-hero .text-fg-3 { color: rgb(0 0 0 / 0.62); }

@@ -34,7 +34,7 @@ export function ImpressionsChart({ data }: { data: { label: string; title: strin
           }}
         />
         <Bar dataKey="users" stackId="v" fill={CHART.accent} isAnimationActive={false} />
-        <Bar dataKey="bots" stackId="v" fill="#45454c" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+        <Bar dataKey="bots" stackId="v" fill="#a78bfa" radius={[3, 3, 0, 0]} isAnimationActive={false} />
       </BarChart>
     </ResponsiveContainer>
   );

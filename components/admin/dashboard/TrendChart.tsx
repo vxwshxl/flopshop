@@ -85,12 +85,12 @@ export function TrendChart({ data, bucket, currency, height = 280 }: { data: Tre
                 <span className="size-2 rounded-[2px] bg-accent" /> Profit
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="size-2 rounded-[2px] bg-[#45454c]" /> Cost of goods
+                <span className="size-2 rounded-[2px] bg-[#2f6fb5]" /> Cost of goods
               </span>
             </>
           ) : (
             <span className="flex items-center gap-1.5">
-              <span className="size-2 rounded-[2px] bg-accent" /> Orders
+              <span className="size-2 rounded-[2px] bg-[#4aa3ff]" /> Orders
             </span>
           )}
           <span className="hidden sm:inline">Click a bar for its detail</span>
@@ -131,11 +131,11 @@ export function TrendChart({ data, bucket, currency, height = 280 }: { data: Tre
           />
           {metric === "money" ? (
             <>
-              <Bar dataKey="cost" stackId="m" fill="#45454c" isAnimationActive={false} />
+              <Bar dataKey="cost" stackId="m" fill="#2f6fb5" isAnimationActive={false} />
               <Bar dataKey="gain" stackId="m" fill={CHART.accent} radius={[3, 3, 0, 0]} isAnimationActive={false} />
             </>
           ) : (
-            <Bar dataKey="orders" fill={CHART.accent} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+            <Bar dataKey="orders" fill="#4aa3ff" radius={[3, 3, 0, 0]} isAnimationActive={false} />
           )}
         </BarChart>
       </ResponsiveContainer>
