@@ -388,7 +388,8 @@ export function OrdersTable({
         }}
         dateField={(o) => o.created_at}
         header={
-          <div className="no-scrollbar overflow-x-auto border-b border-line px-3 pt-3 sm:px-4">
+          // From sm up: status tabs. Phones get a Status dropdown in the filters instead.
+          <div className="no-scrollbar hidden overflow-x-auto border-b border-line px-3 pt-3 sm:block sm:px-4">
             <div className="flex gap-1 pb-3">
               {(["all", ...ORDER_STATUSES] as StatusTab[]).map((s) => (
                 <button
@@ -407,13 +408,22 @@ export function OrdersTable({
           </div>
         }
         filters={
-          <Select value={payFilter} onChange={(e) => url.set({ pay: e.target.value === "all" ? null : e.target.value })} className="w-40">
-            {PAY_FILTERS.map(({ key, label }) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </Select>
+          <>
+            <Select value={status} onChange={(e) => url.set({ status: e.target.value === "all" ? null : e.target.value })} className="sm:hidden">
+              {(["all", ...ORDER_STATUSES] as StatusTab[]).map((s) => (
+                <option key={s} value={s}>
+                  {s === "all" ? `All statuses (${page.all})` : `${STATUS_LABELS[s]} (${page.counts[s] ?? 0})`}
+                </option>
+              ))}
+            </Select>
+            <Select value={payFilter} onChange={(e) => url.set({ pay: e.target.value === "all" ? null : e.target.value })} className="lg:w-40">
+              {PAY_FILTERS.map(({ key, label }) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </>
         }
         summary={() => {
           const revenue = page.revenue;
