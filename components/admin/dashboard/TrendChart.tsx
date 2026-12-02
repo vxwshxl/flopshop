@@ -106,7 +106,7 @@ export function TrendChart({ data, bucket, currency, height = 280 }: { data: Tre
         />
       </div>
       <ResponsiveContainer width="100%" height={height}>
-        <BarChart data={rows} margin={{ top: 8, right: 4, left: -8, bottom: 0 }} onClick={onClick} barCategoryGap={rows.length > 40 ? "12%" : "24%"} style={{ cursor: "pointer" }}>
+        <BarChart data={rows} margin={{ top: 8, right: 4, left: -8, bottom: 0 }} onClick={onClick} barCategoryGap={rows.length > 40 ? "12%" : "24%"} maxBarSize={56} style={{ cursor: "pointer" }}>
           <CartesianGrid stroke={CHART.grid} vertical={false} />
           <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} minTickGap={16} />
           <YAxis tick={tick} axisLine={false} tickLine={false} tickFormatter={compactNumber} width={44} allowDecimals={false} />

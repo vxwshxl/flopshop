@@ -97,7 +97,7 @@ export default async function ImpressionsPage({ searchParams }: { searchParams: 
         <Stat label="Page views" value={fmt(users)} hint={`People, ${range.label.toLowerCase()}`} emphasis />
         <Stat label="Bots" value={fmt(bots)} hint="Crawlers and link previews" />
         <Stat label="Pages seen" value={fmt(d.pages.length)} hint={area.label === "Everywhere" ? "Across the whole site" : `In ${area.label.toLowerCase()}`} />
-        <Stat label="All time" value={fmt(Number(d.views))} hint={`${fmt(Number(d.visitors))} browsers, each counted once`} />
+        <Stat label="All time" value={fmt(Number(d.views))} hint={`${fmt(Number(d.visitors))} ${Number(d.visitors) === 1 ? "browser" : "browsers"}, each counted once`} />
       </StatGrid>
 
       <Panel title="By day" description="People in yellow, bots in grey">

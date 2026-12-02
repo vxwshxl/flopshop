@@ -8,7 +8,7 @@ export function ImpressionsChart({ data }: { data: { label: string; title: strin
   const tick = { fill: CHART.axis, fontSize: 11, fontFamily: CHART.font };
   return (
     <ResponsiveContainer width="100%" height={220}>
-      <BarChart data={data} margin={{ top: 8, right: 4, left: -8, bottom: 0 }} barCategoryGap={data.length > 40 ? "12%" : "24%"}>
+      <BarChart data={data} margin={{ top: 8, right: 4, left: -8, bottom: 0 }} barCategoryGap={data.length > 40 ? "12%" : "24%"} maxBarSize={44}>
         <CartesianGrid stroke={CHART.grid} vertical={false} />
         <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} minTickGap={16} />
         <YAxis tick={tick} axisLine={false} tickLine={false} tickFormatter={compactNumber} width={40} allowDecimals={false} />

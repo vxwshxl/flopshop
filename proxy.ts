@@ -7,7 +7,9 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   // Bots rarely run scripts, so their page views are counted here (browsers
   // count from the page: components/PageTracker). In the background: the
   // response never waits on it.
-  if (request.method === "GET" && !request.headers.has("rsc") && isBot(request.headers.get("user-agent"))) {
+  // Requests made on the server itself (the deploy's warm-up) aren't visits.
+  const local = (request.headers.get("host") ?? "").startsWith("127.0.0.1");
+  if (!local && request.method === "GET" && !request.headers.has("rsc") && isBot(request.headers.get("user-agent"))) {
     event.waitUntil(trackVisit(pageName(request.nextUrl.pathname), true));
   }
   return await updateSession(request);
