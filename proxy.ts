@@ -28,6 +28,6 @@ export const config = {
      * profiles lookup, so the PWA/static files below (service worker, manifest,
      * icons, fonts, robots) are excluded too — none of them are access-gated.
      */
-    "/((?!_next/static|_next/image|favicon.ico|api/track|sw.js|manifest.json|robots.txt|sitemap.xml|auth/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff2?|ttf|txt|xml)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/track|api/earnings|sw.js|manifest.json|robots.txt|sitemap.xml|auth/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff2?|ttf|txt|xml)$).*)",
   ],
 };
