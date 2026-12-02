@@ -88,7 +88,7 @@ export default async function ImpressionsPage({ searchParams }: { searchParams: 
         description={d.first ? `Which pages people open. Counting since ${formatDate(d.first)}` : "Which pages people open. Counting starts with the next visit"}
       />
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <Tabs items={RANGES.map((r) => ({ key: r.key, label: r.label, href: href({ range: r.key }) }))} active={range.key} />
         <Tabs items={AREAS.map((a) => ({ key: a.key, label: a.label, href: href({ area: a.key }) }))} active={area.key} />
       </div>
@@ -159,7 +159,7 @@ export default async function ImpressionsPage({ searchParams }: { searchParams: 
 
 function Tabs({ items, active }: { items: { key: string; label: string; href: string }[]; active: string }) {
   return (
-    <nav className="no-scrollbar inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-control border border-line bg-surface-2 p-0.5">
+    <nav className="no-scrollbar flex w-full max-w-full items-center gap-0.5 overflow-x-auto rounded-control border border-line bg-surface-2 p-0.5 sm:inline-flex sm:w-auto">
       {items.map((t) => (
         <Link
           key={t.key}
@@ -167,7 +167,7 @@ function Tabs({ items, active }: { items: { key: string; label: string; href: st
           scroll={false}
           aria-current={t.key === active ? "page" : undefined}
           className={cn(
-            "focus-ring whitespace-nowrap rounded-[6px] px-3 py-1.5 text-[13px] transition-colors",
+            "focus-ring flex-1 basis-0 whitespace-nowrap rounded-[6px] px-3 py-1.5 text-center text-[13px] transition-colors sm:flex-none sm:basis-auto",
             t.key === active ? "bg-surface-3 text-fg" : "text-fg-3 hover:text-fg"
           )}
         >

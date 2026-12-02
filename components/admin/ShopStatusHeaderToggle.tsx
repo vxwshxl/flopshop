@@ -63,7 +63,7 @@ export function ShopStatusHeaderToggle() {
       role="switch"
       aria-checked={open}
       title={open ? "Shop is open. Tap to close" : "Shop is closed. Tap to open"}
-      className={`focus-ring flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-bold tracking-wide transition-colors disabled:opacity-60 ${
+      className={`focus-ring flex items-center gap-1.5 rounded-full border px-2 py-1 sm:gap-2 sm:px-2.5 text-[11px] font-bold tracking-wide transition-colors disabled:opacity-60 ${
         open
           ? "border-green-500/40 bg-green-500/10 text-green-400 hover:bg-green-500/20"
           : "border-red-500/40 bg-red-500/10 text-red-400 hover:bg-red-500/20"

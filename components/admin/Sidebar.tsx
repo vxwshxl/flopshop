@@ -126,9 +126,9 @@ function NavRow({ item, active }: { item: NavItem; active: boolean }) {
 }
 
 /** The original FlopShop wordmark: logo tile + bold two-tone name. */
-function Brand() {
+function Brand({ className }: { className?: string }) {
   return (
-    <Link href="/admin" className="focus-ring flex min-w-0 items-center gap-2.5 rounded-control">
+    <Link href="/admin" className={cn("focus-ring flex min-w-0 items-center gap-2.5 rounded-control", className)}>
       <span className="relative size-9 shrink-0 overflow-hidden rounded-lg ring-1 ring-white/10">
         <Image src="/FlopShop.webp" alt="FlopShop logo" fill sizes="36px" className="object-cover" priority />
       </span>
@@ -289,16 +289,16 @@ export function AdminShell({
   return (
     <div className="min-h-dvh bg-canvas text-fg">
       <header className="sticky top-0 z-40 h-16 border-b border-white/10 bg-black/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <Brand />
-          <div className="flex items-center gap-1.5">
+        <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6">
+          <Brand className="gap-2 sm:gap-2.5" />
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             <PushBell />
             <ShopStatusHeaderToggle />
             <AccountMenu user={user} />
             <button
               onClick={() => setOpen(true)}
               aria-label="Open menu"
-              className="focus-ring ml-1 grid size-9 place-items-center rounded-lg text-white hover:bg-white/10 lg:hidden"
+              className="focus-ring grid size-9 place-items-center rounded-lg text-white hover:bg-white/10 sm:ml-1 lg:hidden"
             >
               <Menu className="size-6" />
             </button>

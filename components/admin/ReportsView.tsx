@@ -169,18 +169,11 @@ export function ReportsView({
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <Segmented value={tab} onChange={setTab} options={tabs.map((t) => ({ value: t, label: t }))} />
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="flex gap-1">
-            {presets.map((p) => (
-              <Button
-                key={p.label}
-                size="sm"
-                variant={(p.from ?? report.first_day) === from && to === today ? "secondary" : "ghost"}
-                onClick={() => url.set({ from: p.from, to: null })}
-              >
-                {p.label}
-              </Button>
-            ))}
-          </div>
+          <Segmented
+            value={presets.find((p) => (p.from ?? report.first_day) === from && to === today)?.label ?? "custom"}
+            onChange={(label) => url.set({ from: presets.find((p) => p.label === label)?.from ?? null, to: null })}
+            options={presets.map((p) => ({ value: p.label, label: p.label }))}
+          />
           <DateRange from={from} to={to} onFrom={(v) => url.set({ from: v })} onTo={(v) => url.set({ to: v })} />
         </div>
       </div>
