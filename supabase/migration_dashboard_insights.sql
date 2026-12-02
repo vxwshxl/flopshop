@@ -2,8 +2,8 @@
 -- DASHBOARD INSIGHTS. Idempotent. Run after migration_admin_rpc.sql.
 --
 -- admin_dashboard grows: profit, the same figures for the previous window
--- (for "vs previous 7 days"), how the money came in, best sellers, top
--- customers and a weekday x hour count. Three drill-down functions back the
+-- (for "vs previous 7 days"), how the money came in, best sellers and top
+-- customers. Three drill-down functions back the
 -- "click a card or a chart for detail" sheets:
 --   admin_insights(since, until, category)  any slice of time, or one category
 --   admin_dues_detail()                      who owes, oldest first in each
@@ -98,13 +98,6 @@ BEGIN
       SELECT jsonb_agg(jsonb_build_object('name', name, 'user_id', user_id, 'n', n, 'spent', spent) ORDER BY spent DESC)
       FROM (SELECT who, max(customer_name) AS name, max(user_id::text) AS user_id, count(*) n, sum(total_amount) spent
             FROM lp GROUP BY who ORDER BY spent DESC LIMIT 6) t
-    ), '[]'),
-    'heat', coalesce((
-      SELECT jsonb_agg(jsonb_build_object('d', d, 'h', h, 'n', n, 'rev', rev, 'profit', round(pr, 2), 'days', days))
-      FROM (SELECT (extract(isodow FROM created_at AT TIME ZONE 'Asia/Kolkata')::int - 1) d,
-                   extract(hour FROM created_at AT TIME ZONE 'Asia/Kolkata')::int h, count(*) n,
-                   sum(total_amount) rev, sum(profit) pr, count(DISTINCT ist_day(created_at)) days
-            FROM lp GROUP BY 1, 2) t
     ), '[]'),
     'dues', (SELECT coalesce(sum(greatest(total_amount - coalesce(amount_paid, 0), 0)), 0) FROM orders WHERE status <> 'cancelled' AND payment_status IN ('pending', 'partial')),
     'dues_people', (SELECT count(DISTINCT coalesce(user_id::text, lower(trim(customer_name)))) FROM orders WHERE status <> 'cancelled' AND payment_status IN ('pending', 'partial') AND total_amount - coalesce(amount_paid, 0) > 0.005),

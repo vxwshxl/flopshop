@@ -20,7 +20,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 
 /** The IST bounds, title and Orders link for one bar. */
 function bucketLens(p: TrendPoint, bucket: "day" | "month") {
-  const [y, m, d] = p.key.split("-").map(Number);
+  const [y, m] = p.key.split("-").map(Number);
   if (bucket === "month") {
     const next = m === 12 ? `${y + 1}-01` : `${y}-${pad(m + 1)}`;
     const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -34,6 +34,12 @@ function bucketLens(p: TrendPoint, bucket: "day" | "month") {
       ordersHref: `/admin/orders?from=${p.key}-01&to=${p.key}-${pad(last)}`,
     };
   }
+  return dayLens(p.key);
+}
+
+/** The detail lens for one IST day, from its YYYY-MM-DD key. */
+export function dayLens(key: string) {
+  const [y, m, d] = key.split("-").map(Number);
   const next = new Date(Date.UTC(y, m - 1, d + 1));
   const nextKey = `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
   const name = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -41,9 +47,9 @@ function bucketLens(p: TrendPoint, bucket: "day" | "month") {
     kind: "slice" as const,
     title: name,
     subtitle: "Everything sold that day",
-    since: `${p.key}T00:00:00+05:30`,
+    since: `${key}T00:00:00+05:30`,
     until: `${nextKey}T00:00:00+05:30`,
-    ordersHref: `/admin/orders?from=${p.key}&to=${p.key}`,
+    ordersHref: `/admin/orders?from=${key}&to=${key}`,
   };
 }
 

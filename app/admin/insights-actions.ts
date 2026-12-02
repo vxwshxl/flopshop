@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin, type ActionResult } from "@/lib/server/auth";
-import type { SliceDetail, DuesDetail, LowStockRow } from "@/components/admin/dashboard/types";
+import type { SliceDetail, DuesDetail, LowStockRow, CalendarData } from "@/components/admin/dashboard/types";
 
 /**
  * The data behind the dashboard's "click for detail" sheets. Every figure is
@@ -38,4 +38,13 @@ export async function getLowStockAction(): Promise<ActionResult<{ data: LowStock
   const { data, error } = await supabase.rpc("admin_low_stock");
   if (error) return { ok: false, error: error.message };
   return { ok: true, data: (data as LowStockRow[]) ?? [] };
+}
+
+/** Every day since the first order, for the calendar's "All" view. */
+export async function getAllDaysAction(): Promise<ActionResult<{ data: CalendarData }>> {
+  if (!(await requireAdmin())) return { ok: false, error: "Not authorized" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_daily", { p_from: null, p_to: null });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: data as CalendarData };
 }

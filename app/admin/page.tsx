@@ -8,8 +8,8 @@ import { CategoryPie } from "@/components/admin/CategoryPie";
 import { InsightsProvider, InsightTrigger } from "@/components/admin/dashboard/Insights";
 import { TrendChart, type TrendPoint } from "@/components/admin/dashboard/TrendChart";
 import { CustomerRanks, MoneyMix, ProductRanks, TypeSplit } from "@/components/admin/dashboard/visuals";
-import { HourHeatmap, type HeatCell } from "@/components/admin/dashboard/HourHeatmap";
-import type { Lens, MoneyMixData, OrderTypes, RecentOrder, TopCustomer, TopProduct } from "@/components/admin/dashboard/types";
+import { OrderCalendar } from "@/components/admin/dashboard/OrderCalendar";
+import type { CalendarData, Lens, MoneyMixData, OrderTypes, RecentOrder, TopCustomer, TopProduct } from "@/components/admin/dashboard/types";
 import { DashboardRangeSelect } from "@/components/admin/DashboardRangeSelect";
 import { DASHBOARD_RANGES, type DashboardRange } from "@/lib/constants/dashboard";
 import { OrderStatusBadge } from "@/components/admin/OrderStatusBadge";
@@ -36,7 +36,6 @@ interface DashData {
   categories: { id: string | null; name: string; value: number }[];
   top_products: TopProduct[];
   top_customers: TopCustomer[];
-  heat: HeatCell[];
   dues: number;
   dues_people: number;
   wallet_debt: number;
@@ -98,10 +97,15 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const currency = settings.currency_symbol ?? "₹";
   const money = (n: number) => formatCurrency(Math.round(n), currency);
 
-  const [{ data, error }, book] = await Promise.all([
+  const today = istDateString();
+  const yearAgo = new Date(Date.parse(today) - 364 * 86_400_000).toISOString().slice(0, 10);
+  const [{ data, error }, book, { data: calendarData }] = await Promise.all([
     supabase.rpc("admin_dashboard", { p_since: bounds?.since.toISOString() ?? null, p_until: bounds?.until.toISOString() ?? null }),
     season ? loadCashSummary(season.started_at) : Promise.resolve(null),
+    // The calendar always shows the last year, whatever the range above.
+    supabase.rpc("admin_daily", { p_from: yearAgo, p_to: null }),
   ]);
+  const calendar = (calendarData as CalendarData | null) ?? { first: null, days: [] };
   if (error) throw new Error(error.message);
   const d = data as DashData;
   const revenue = Number(d.revenue);
@@ -119,7 +123,6 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const pending = Number(d.pending);
   const outForDelivery = Number(d.out);
   const delivery = { person: Number(d.partner), shop: Number(d.shop) };
-  const today = istDateString();
 
   const description = !bounds
     ? d.first
@@ -278,18 +281,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
           </Panel>
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <Panel title="When people order" description={`Orders by weekday and hour, ${rangeLabel.toLowerCase()}. Hover a square for its figures`}>
-            <HourHeatmap heat={d.heat} currency={currency} />
-          </Panel>
-          <Panel title="Sales by category" description="Click one for its best sellers">
-            <CategoryPie
-              data={d.categories.map((c) => ({ id: c.id, name: c.name, value: Number(c.value) }))}
-              currency={currency}
-              drill={{ since: sinceISO, until: untilISO, label: description }}
-            />
-          </Panel>
-        </div>
+        <OrderCalendar data={calendar} today={today} currency={currency} />
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <Panel
@@ -335,6 +327,14 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
             )}
           </Panel>
 
+          <div className="flex min-w-0 flex-col gap-4">
+          <Panel title="Sales by category" description="Click one for its best sellers">
+            <CategoryPie
+              data={d.categories.map((c) => ({ id: c.id, name: c.name, value: Number(c.value) }))}
+              currency={currency}
+              drill={{ since: sinceISO, until: untilISO, label: description }}
+            />
+          </Panel>
           <Panel
             title="Running low"
             description={d.low.length ? "Emptiest first" : undefined}
@@ -361,6 +361,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
               </ul>
             )}
           </Panel>
+          </div>
         </div>
       </Page>
     </InsightsProvider>

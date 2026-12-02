@@ -73,3 +73,16 @@ export type Lens =
   | { kind: "slice"; title: string; subtitle?: string; since: string | null; until: string | null; category?: string | null; ordersHref?: string }
   | { kind: "dues" }
   | { kind: "low" };
+
+/** One day in the order calendar (admin_daily). Days without orders are absent. */
+export interface CalendarDay {
+  t: string;
+  n: number;
+  rev: number;
+  profit: number;
+}
+
+export interface CalendarData {
+  first: string | null;
+  days: CalendarDay[];
+}
