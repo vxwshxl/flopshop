@@ -148,16 +148,28 @@ export function DataTable<T>({
   // ── Server mode: the URL is the state ───────────────────────────────────
   const sPer = Number(url.get("per", String(pageSize || 25))) || 25;
   const sPage = Math.max(1, Number(url.get("page", "1")) || 1);
-  const [typed, setTyped] = React.useState(url.get("q"));
+  // The search box owns its text. The URL only catches up after a pause, and
+  // when the page comes back with that older value it must not overwrite
+  // what was typed meanwhile — that is what used to eat keystrokes. The box
+  // only takes the URL value when something else changed it (back button,
+  // a link, Clear).
   const urlQ = url.get("q");
-  const [syncedQ, setSyncedQ] = React.useState(urlQ);
-  if (server && urlQ !== syncedQ) {
-    setSyncedQ(urlQ);
-    setTyped(urlQ);
+  const [typed, setTyped] = React.useState(urlQ);
+  const [sent, setSent] = React.useState(urlQ);
+  const [seenUrlQ, setSeenUrlQ] = React.useState(urlQ);
+  if (server && urlQ !== seenUrlQ) {
+    setSeenUrlQ(urlQ);
+    if (urlQ !== sent) {
+      setTyped(urlQ);
+      setSent(urlQ);
+    }
   }
   React.useEffect(() => {
-    if (!server || typed === urlQ) return;
-    const t = setTimeout(() => url.set({ q: typed }), 300);
+    if (!server || typed === sent) return;
+    const t = setTimeout(() => {
+      setSent(typed);
+      url.set({ q: typed });
+    }, 350);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [typed, server]);

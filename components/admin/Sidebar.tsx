@@ -118,15 +118,16 @@ function NavRow({ item, active }: { item: NavItem; active: boolean }) {
   );
 }
 
+/** The original FlopShop wordmark: logo tile + bold two-tone name. */
 function Brand() {
   return (
     <Link href="/admin" className="focus-ring flex min-w-0 items-center gap-2.5 rounded-control">
-      <span className="relative size-9 shrink-0 overflow-hidden rounded-[10px] ring-1 ring-white/10">
-        <Image src="/FlopShop.webp" alt="" fill sizes="36px" className="object-cover" priority />
+      <span className="relative size-9 shrink-0 overflow-hidden rounded-lg ring-1 ring-white/10">
+        <Image src="/FlopShop.webp" alt="FlopShop logo" fill sizes="36px" className="object-cover" priority />
       </span>
-      <span className="truncate text-lg font-semibold">
+      <span className="truncate text-lg font-extrabold tracking-tight">
         <span className="text-accent">Flop</span>
-        <span className="text-fg">Shop</span>
+        <span className="text-white">Shop</span>
       </span>
     </Link>
   );
@@ -177,7 +178,7 @@ function Avatar({ user, size = 36 }: { user: AdminUser | null; size?: number }) 
   const initial = (user?.name?.[0] || user?.email?.[0] || "A").toUpperCase();
   return (
     <span
-      className="grid shrink-0 place-items-center overflow-hidden rounded-full bg-accent text-sm font-semibold text-accent-ink ring-2 ring-accent/70"
+      className="grid shrink-0 place-items-center overflow-hidden rounded-full bg-accent text-sm font-bold text-accent-ink ring-2 ring-accent/70 transition-shadow hover:ring-accent"
       style={{ width: size, height: size }}
     >
       {user?.avatarUrl ? (
@@ -278,19 +279,19 @@ export function AdminShell({
 
   return (
     <div className="min-h-dvh bg-canvas text-fg">
-      <header className="sticky top-0 z-40 h-16 border-b border-line bg-canvas/90 backdrop-blur-md">
-        <div className="flex h-full items-center gap-3 px-4 sm:px-6">
+      <header className="sticky top-0 z-40 h-16 border-b border-white/10 bg-black/80 backdrop-blur-xl">
+        <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <Brand />
-          <div className="ml-auto flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <PushBell />
             <ShopStatusHeaderToggle />
             <AccountMenu user={user} />
             <button
               onClick={() => setOpen(true)}
               aria-label="Open menu"
-              className="focus-ring grid size-10 place-items-center rounded-control text-fg hover:bg-surface-2 lg:hidden"
+              className="focus-ring ml-1 grid size-9 place-items-center rounded-lg text-white hover:bg-white/10 lg:hidden"
             >
-              <Menu className="size-5" />
+              <Menu className="size-6" />
             </button>
           </div>
         </div>

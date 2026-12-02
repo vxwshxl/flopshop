@@ -90,8 +90,8 @@ export function PushBell() {
       onClick={enabled ? disable : enable}
       disabled={busy}
       title={enabled ? "Order alerts on. Tap to turn off" : "Turn on order alerts for this device"}
-      className={`focus-ring grid size-9 place-items-center rounded-control border border-line-2 transition-colors disabled:opacity-50 ${
-        enabled ? "text-fg hover:bg-surface-2" : "text-fg-3 hover:bg-surface-2 hover:text-fg"
+      className={`focus-ring grid size-9 place-items-center rounded-lg border transition-colors disabled:opacity-50 ${
+        enabled ? "border-green-400/40 bg-green-400/15 text-green-400" : "border-white/15 text-white/60 hover:bg-white/10"
       }`}
       aria-label={enabled ? "Disable order alerts" : "Enable order alerts"}
     >

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useDeferredValue, useMemo } from "react";
 import { usePersistentState } from "./usePersistentState";
 
 export type SortDir = "asc" | "desc";
@@ -42,8 +42,11 @@ export function useTableControls<T>(
   // Memoised: the same inputs give the same array, so effects and child
   // components that depend on the rows don't re-run on every render.
   const { searchFields, dateField, sorters } = opts;
+  // Typing updates the box at once; the (heavier) filtering of the rows uses
+  // a deferred copy, so React keeps the input responsive and filters when idle.
+  const deferredQuery = useDeferredValue(query);
   const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     let out = items.filter((it) => {
       const matchQ = !q || (searchFields?.(it) ?? []).some((s) => (s ?? "").toLowerCase().includes(q));
       if (!matchQ) return false;
@@ -60,7 +63,7 @@ export function useTableControls<T>(
     // Accessor functions are recreated by callers each render; the data and the
     // control values are what decide the result.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, query, from, to, sortKey, dir]);
+  }, [items, deferredQuery, from, to, sortKey, dir]);
 
   function toggleSort(key: string, defaultDir: SortDir = "asc") {
     setState((s) =>
