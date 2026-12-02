@@ -146,8 +146,8 @@ export function NameDirectory<T extends NamedRow>({
       mobile: "actions",
       className: "w-[1%] whitespace-nowrap",
       cell: (r) => (
-        <span className="inline-flex gap-1">
-          <Button size="sm" variant="ghost" onClick={() => toggle(r)} disabled={busy === r.id}>
+        <span className="flex w-full items-center gap-1 md:inline-flex md:w-auto">
+          <Button size="sm" variant="outline" onClick={() => toggle(r)} disabled={busy === r.id} className="flex-1 md:flex-none">
             {r.is_active ? "Hide" : "Show"}
           </Button>
           <Button size="icon-sm" variant="ghost" aria-label={`Rename ${r.name}`} onClick={() => open(r)}>

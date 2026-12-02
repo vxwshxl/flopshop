@@ -146,8 +146,8 @@ export function UsersTable({
       mobile: "actions",
       className: "w-[1%] whitespace-nowrap",
       cell: (u) => (
-        <span className="inline-flex items-center gap-1">
-          <Button size="sm" variant="ghost" onClick={() => toggleActive(u)} disabled={busy === u.id}>
+        <span className="flex w-full items-center gap-1 md:inline-flex md:w-auto">
+          <Button size="sm" variant="outline" onClick={() => toggleActive(u)} disabled={busy === u.id} className="flex-1 md:flex-none">
             {u.is_active ? "Deactivate" : "Activate"}
           </Button>
           <Button size="icon-sm" variant="ghost" title="Wallet" aria-label={`Wallet for ${u.full_name ?? "user"}`} onClick={() => setCreditUser(u)}>
