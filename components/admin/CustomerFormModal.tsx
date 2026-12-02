@@ -73,7 +73,7 @@ function CustomerFields({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.name.trim() || !form.phone.trim()) {
-      return toast.error("Name and phone are required.");
+      return toast.error("Name and phone are required");
     }
     setSaving(true);
     const res = customer
@@ -123,7 +123,7 @@ function CustomerFields({
         <Label htmlFor="cust-email">Email (optional)</Label>
         <Input id="cust-email" type="email" value={form.email} onChange={set("email")} />
       </div>
-      <div className="flex justify-end gap-2">
+      <div className="btn-row">
         <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>

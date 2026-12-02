@@ -49,7 +49,7 @@ export function DeleteOrderButton({ orderId, orderNumber }: { orderId: string; o
           This permanently deletes order <span className="font-medium text-fg">{orderNumber}</span> and its
           items. Any stock it was holding is returned to inventory. This cannot be undone.
         </p>
-        <div className="flex justify-end gap-2">
+        <div className="btn-row">
           <Button variant="outline" onClick={() => setOpen(false)} disabled={deleting}>
             Cancel
           </Button>

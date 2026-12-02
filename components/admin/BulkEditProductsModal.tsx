@@ -199,7 +199,7 @@ function BulkEditFields({
           if (error) throw error;
         }
       }
-      toast.success(`Updated ${changes.length} product${changes.length === 1 ? "" : "s"}.`);
+      toast.success(`Updated ${changes.length} product${changes.length === 1 ? "" : "s"}`);
       onDone(true);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not update products.");
@@ -266,7 +266,7 @@ function BulkEditFields({
 
       <Preview changes={changes} incomplete={incomplete} total={products.length} />
 
-      <div className="flex justify-end gap-2 pt-1">
+      <div className="btn-row pt-1">
         <Button variant="outline" onClick={onClose} disabled={saving}>
           Cancel
         </Button>

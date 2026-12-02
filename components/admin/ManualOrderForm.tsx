@@ -290,14 +290,14 @@ export function ManualOrderForm({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!lines.length) return toast.error("Add at least one product.");
-    if (!customer.name.trim()) return toast.error("Customer name is required.");
+    if (!lines.length) return toast.error("Add at least one product");
+    if (!customer.name.trim()) return toast.error("Customer name is required");
     if (orderType === "delivery" && !customer.room.trim())
-      return toast.error("Room is required for delivery.");
+      return toast.error("Room is required for delivery");
     if (hasCredit && !matchedAccount)
-      return toast.error("Pick a saved customer or app user to pay by credit.");
+      return toast.error("Pick a saved customer or app user to pay by credit");
     if (hasCredit && creditNum > creditBalance)
-      return toast.error(`Wallet only has ${formatCurrency(creditBalance, currency)}.`);
+      return toast.error(`Wallet only has ${formatCurrency(creditBalance, currency)}`);
 
     // For credit orders the wallet covers (total − cash − upi).
     // paid_cash / paid_upi record the non-wallet legs.

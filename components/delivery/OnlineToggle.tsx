@@ -16,7 +16,7 @@ export function OnlineToggle({ initialOnline, shopIsOpen }: { initialOnline: boo
 
   const toggle = useCallback(async () => {
     if (!shopIsOpen) {
-      toast.error("The shop is currently closed.");
+      toast.error("The shop is currently closed");
       return;
     }
     const next = !online;
@@ -41,7 +41,7 @@ export function OnlineToggle({ initialOnline, shopIsOpen }: { initialOnline: boo
     if (!shopIsOpen && online) {
       setOnlineStatusAction(false).then(() => {
         setOnline(false);
-        toast.error("The shop is currently closed.");
+        toast.error("The shop is currently closed");
       });
     }
   }, [shopIsOpen, online]);
@@ -73,7 +73,7 @@ export function OnlineToggle({ initialOnline, shopIsOpen }: { initialOnline: boo
     <button
       disabled={pending}
       onClick={toggle}
-      className="group flex items-center gap-2.5 rounded-xl border px-4 py-2 text-sm font-semibold transition-all disabled:opacity-50"
+      className="group flex items-center gap-2.5 rounded-card border px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
       style={{
         borderColor: online ? "rgba(245,197,24,0.4)" : "rgba(255,255,255,0.1)",
         background: online ? "rgba(245,197,24,0.1)" : "rgba(255,255,255,0.03)",
@@ -81,7 +81,7 @@ export function OnlineToggle({ initialOnline, shopIsOpen }: { initialOnline: boo
     >
       <span className="relative flex h-2.5 w-2.5">
         {online && (
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-lime-400 opacity-75" />
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-75" />
         )}
         <span
           className="relative inline-flex h-2.5 w-2.5 rounded-full"

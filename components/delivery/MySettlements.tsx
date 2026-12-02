@@ -46,21 +46,21 @@ export function MySettlements({
   return (
     <section className="mt-7">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="min-w-0 text-lg font-bold text-white">Settlements</h2>
+        <h2 className="min-w-0 text-lg font-medium text-fg">Settlements</h2>
         {pending.length > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2.5 py-0.5 text-xs font-semibold text-amber-400">
+          <span className="inline-flex items-center gap-1 rounded-full bg-warn/12 px-2.5 py-0.5 text-xs font-medium text-warn">
             <BellRing className="h-3 w-3" /> {pending.length} to confirm
           </span>
         )}
       </div>
 
       {pending.map((s) => (
-        <div key={s.id} className="glass mb-3 rounded-2xl border border-amber-400/30 p-4">
-          <p className="text-sm text-stone-400">
+        <div key={s.id} className="glass mb-3 rounded-panel border border-warn/30 p-4">
+          <p className="text-sm text-fg-2">
             The shop marked a settlement of {s.order_count} order{s.order_count === 1 ? "" : "s"} as paid.
           </p>
-          <p className="mt-1 break-words text-lg font-extrabold text-white">{partnerNet(Number(s.net_amount), currency)}</p>
-          <p className="mt-0.5 text-xs text-stone-500">Marked {formatDateTime(s.created_at)}</p>
+          <p className="mt-1 break-words text-lg font-medium text-fg">{partnerNet(Number(s.net_amount), currency)}</p>
+          <p className="mt-0.5 text-xs text-fg-3">Marked {formatDateTime(s.created_at)}</p>
           <Button className="mt-3 w-full" disabled={busy} onClick={() => confirm(s.id)}>
             Confirm
           </Button>
@@ -72,13 +72,13 @@ export function MySettlements({
           {recent.map((s) => (
             <div
               key={s.id}
-              className="flex items-center justify-between gap-3 rounded-lg border border-white/10 px-3 py-2 text-sm"
+              className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2 text-sm"
             >
               <div className="min-w-0">
-                <p className="break-words font-medium text-white">{partnerNet(Number(s.net_amount), currency)}</p>
-                <p className="text-xs text-stone-500">{s.order_count} orders</p>
+                <p className="break-words font-medium text-fg">{partnerNet(Number(s.net_amount), currency)}</p>
+                <p className="text-xs text-fg-3">{s.order_count} orders</p>
               </div>
-              <span className="inline-flex min-w-0 items-center gap-1 text-right text-xs text-lime-400">
+              <span className="inline-flex min-w-0 items-center gap-1 text-right text-xs text-accent">
                 <CheckCircle2 className="h-3 w-3 shrink-0" />
                 {s.confirmed_at ? formatDateTime(s.confirmed_at) : "Confirmed"}
               </span>

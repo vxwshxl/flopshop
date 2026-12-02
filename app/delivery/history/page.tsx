@@ -41,8 +41,8 @@ export default async function DeliveryHistory() {
       <RealtimeRefresh table="orders" channel="delivery:history" />
       <DeliveryNav />
       <div className="mb-4">
-        <h1 className="text-2xl font-extrabold text-white">Delivery History</h1>
-        <p className="text-sm text-stone-500">{list.length} completed deliveries</p>
+        <h1 className="text-2xl font-medium text-fg">Delivery History</h1>
+        <p className="text-sm text-fg-3">{list.length} completed deliveries</p>
       </div>
 
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -53,20 +53,20 @@ export default async function DeliveryHistory() {
 
       <div className="mt-6 space-y-2">
         {list.length === 0 && (
-          <div className="glass flex flex-col items-center rounded-2xl py-12 text-center text-stone-500">
+          <div className="glass flex flex-col items-center rounded-panel py-12 text-center text-fg-3">
             No completed deliveries yet.
           </div>
         )}
         {list.map((o) => (
-          <div key={o.id} className="glass flex items-center justify-between gap-3 rounded-2xl p-4">
+          <div key={o.id} className="glass flex items-center justify-between gap-3 rounded-panel p-4">
             <div className="min-w-0">
-              <p className="truncate font-semibold text-white">{o.order_number}</p>
-              <p className="break-words text-xs text-stone-500">
+              <p className="truncate font-medium text-fg">{o.order_number}</p>
+              <p className="break-words text-xs text-fg-3">
                 {o.customer_name} · Room {o.customer_room ?? "—"} · {formatDateTime(o.updated_at)}
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-1">
-              <span className="num text-sm font-semibold text-lime-400">
+              <span className="num text-sm font-medium text-accent">
                 +{formatCurrency(o.delivery_person_earning, currency)}
               </span>
               <OrderStatusBadge status={o.status} />
@@ -80,9 +80,9 @@ export default async function DeliveryHistory() {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="stat-card glass rounded-2xl p-4">
-      <p className="break-words text-xs font-bold uppercase tracking-wide text-stone-500">{label}</p>
-      <p className="stat-value mt-2 font-extrabold text-lime-400">{value}</p>
+    <div className="stat-card glass rounded-panel p-4">
+      <p className="break-words text-xs font-medium text-fg-3">{label}</p>
+      <p className="stat-value mt-2 font-medium text-accent">{value}</p>
     </div>
   );
 }

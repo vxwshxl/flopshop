@@ -82,10 +82,10 @@ export default async function DeliveryDashboard({
 
       {/* Header with greeting */}
       <div className="mb-4">
-        <h1 className="text-2xl font-extrabold text-white">
-          Hi, {profile?.full_name?.split(" ")[0] ?? "there"} 👋
+        <h1 className="text-2xl font-medium text-fg">
+          Your deliveries
         </h1>
-        <p className="text-sm text-stone-500">Here are your deliveries.</p>
+        <p className="text-sm text-fg-3">Here are your deliveries.</p>
       </div>
 
       {/* Controls row */}
@@ -96,20 +96,20 @@ export default async function DeliveryDashboard({
 
       {/* Stats row */}
       <div className="mt-5 grid grid-cols-2 gap-3">
-        <div className="stat-card glass rounded-2xl p-4">
+        <div className="stat-card glass rounded-panel p-4">
           <div className="flex items-start justify-between gap-2">
-            <p className="min-w-0 break-words text-xs font-bold uppercase tracking-wide text-stone-500">Active deliveries</p>
-            <Package className="h-4 w-4 shrink-0 text-stone-600" />
+            <p className="min-w-0 break-words text-xs font-medium text-fg-3">Active deliveries</p>
+            <Package className="h-4 w-4 shrink-0 text-fg-3" />
           </div>
-          <p className="stat-value mt-2 font-extrabold text-white">{active.length}</p>
+          <p className="stat-value mt-2 font-medium text-fg">{active.length}</p>
         </div>
-        <div className="stat-card glass rounded-2xl p-4">
+        <div className="stat-card glass rounded-panel p-4">
           <div className="flex items-start justify-between gap-2">
-            <p className="min-w-0 break-words text-xs font-bold uppercase tracking-wide text-stone-500">{rangeLabel} earnings</p>
-            <IndianRupee className="h-4 w-4 shrink-0 text-stone-600" />
+            <p className="min-w-0 break-words text-xs font-medium text-fg-3">{rangeLabel} earnings</p>
+            <IndianRupee className="h-4 w-4 shrink-0 text-fg-3" />
           </div>
-          <p className="stat-value mt-2 font-extrabold text-lime-400">{formatCurrency(earningsToday, currency)}</p>
-          <p className="mt-1 break-words text-xs text-stone-500">{deliveredToday.length} delivered {rangeLabel.toLowerCase()}</p>
+          <p className="stat-value mt-2 font-medium text-accent">{formatCurrency(earningsToday, currency)}</p>
+          <p className="mt-1 break-words text-xs text-fg-3">{deliveredToday.length} delivered {rangeLabel.toLowerCase()}</p>
         </div>
       </div>
 
@@ -119,11 +119,11 @@ export default async function DeliveryDashboard({
       {/* Available orders */}
       <section className="mt-7">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-white">Available orders</h2>
-          <span className="text-sm text-stone-500">{available.length} ready to claim</span>
+          <h2 className="text-lg font-medium text-fg">Available orders</h2>
+          <span className="text-sm text-fg-3">{available.length} ready to claim</span>
         </div>
         {available.length === 0 ? (
-          <div className="glass flex flex-col items-center rounded-2xl py-12 text-center text-stone-500">
+          <div className="glass flex flex-col items-center rounded-panel py-12 text-center text-fg-3">
             <Truck className="mx-auto mb-2 h-10 w-10" />
             No available orders to claim.
           </div>
@@ -139,11 +139,11 @@ export default async function DeliveryDashboard({
       {/* My active orders */}
       <section className="mt-7">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-white">My active orders</h2>
-          <span className="text-sm text-stone-500">{active.length} assigned orders</span>
+          <h2 className="text-lg font-medium text-fg">My active orders</h2>
+          <span className="text-sm text-fg-3">{active.length} assigned orders</span>
         </div>
         {active.length === 0 ? (
-          <div className="glass flex flex-col items-center rounded-2xl py-12 text-center text-stone-500">
+          <div className="glass flex flex-col items-center rounded-panel py-12 text-center text-fg-3">
             <Truck className="mb-2 h-10 w-10" />
             No active deliveries right now.
           </div>

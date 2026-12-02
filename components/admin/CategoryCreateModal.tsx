@@ -67,8 +67,8 @@ function CategoryFields({
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!slug) return toast.error("Give the category a name.");
-    if (clash) return toast.error(`“${clash.name}” already uses that name.`);
+    if (!slug) return toast.error("Give the category a name");
+    if (clash) return toast.error(`“${clash.name}” already uses that name`);
     setSaving(true);
     const supabase = createClient();
     const { data, error } = await supabase
@@ -139,7 +139,7 @@ function CategoryFields({
         </p>
       )}
 
-      <div className="flex justify-end gap-2">
+      <div className="btn-row">
         <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
           Cancel
         </Button>

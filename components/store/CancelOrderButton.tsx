@@ -32,10 +32,10 @@ export function CancelOrderButton({ orderId }: { orderId: string }) {
       </Button>
 
       <Modal open={open} onClose={() => setOpen(false)} title="Cancel this order?">
-        <p className="mb-4 text-sm text-stone-600 dark:text-white/70">
+        <p className="mb-4 text-sm text-fg">
           This will cancel your order and release the items back to stock. This can&apos;t be undone.
         </p>
-        <div className="flex justify-end gap-2">
+        <div className="btn-row">
           <Button variant="outline" onClick={() => setOpen(false)} disabled={pending}>
             Keep order
           </Button>

@@ -68,13 +68,13 @@ export function WalletPanel({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const amt = Number(amount);
-    if (!Number.isFinite(amt) || amt <= 0) return toast.error("Enter an amount greater than 0.");
+    if (!Number.isFinite(amt) || amt <= 0) return toast.error("Enter an amount greater than 0");
 
     setSaving(true);
     if (mode === "transfer") {
       if (!recipient) {
         setSaving(false);
-        return toast.error("Pick a recipient.");
+        return toast.error("Pick a recipient");
       }
       const toOwner: WalletOwner =
         recipient.kind === "profile" ? { profileId: recipient.id } : { customerId: recipient.id };
@@ -83,7 +83,7 @@ export function WalletPanel({
       if (!res.ok) return toast.error(res.error);
       setBalance(res.fromBalance);
       resetForm();
-      toast.success(`Transferred ${formatCurrency(amt, currency)} to ${recipient.label}.`);
+      toast.success(`Transferred ${formatCurrency(amt, currency)} to ${recipient.label}`);
       return router.refresh();
     }
 

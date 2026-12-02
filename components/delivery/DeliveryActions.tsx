@@ -112,7 +112,7 @@ export function DeliveryActions({
 
   async function confirmDelivery() {
     if (changeTooBig) {
-      toast.error(`The difference can't be more than ${formatCurrency(DOOR_CHANGE_MAX, currency)}.`);
+      toast.error(`The difference can't be more than ${formatCurrency(DOOR_CHANGE_MAX, currency)}`);
       return;
     }
     startTransition(async () => {
@@ -132,7 +132,7 @@ export function DeliveryActions({
             ? changeDelta > 0
               ? `Delivered · ${formatCurrency(changeDelta, currency)} credited to ${order.customer_name}`
               : `Delivered · ${formatCurrency(-changeDelta, currency)} owed by ${order.customer_name}`
-            : "Marked delivered 🎉"
+            : "Marked delivered"
         );
         setShowOtp(false);
         setOtp("");
@@ -228,7 +228,7 @@ export function DeliveryActions({
         key="drop"
         size="sm"
         variant="outline"
-        className="w-full border-red-500/30 text-red-500 hover:bg-red-500 hover:text-white dark:border-red-400/30 dark:text-red-400 dark:hover:bg-red-500 dark:hover:text-white"
+        className="w-full border-danger/30 text-danger hover:bg-red-500 hover:text-fg"
         disabled={pending}
         onClick={() => setShowDrop(true)}
       >
@@ -241,10 +241,10 @@ export function DeliveryActions({
 
   return (
     <div className={className}>
-      <p className="mb-2.5 text-xs font-semibold text-lime-600 dark:text-lime-400">
+      <p className="mb-2.5 text-xs font-medium text-accent">
         You earn {formatCurrency(order.delivery_person_earning, currency)}
       </p>
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="btn-row">
         {actions.map((action, i) => (
           // An odd count leaves a gap in the last row — let that button fill it.
           <div key={i} className={cn("w-full", i === actions.length - 1 && i % 2 === 0 && "col-span-2")}>
@@ -266,14 +266,14 @@ export function DeliveryActions({
       )}
 
       <Modal open={showOtp} onClose={closeOtp} title="Enter delivery OTP">
-        <p className="mb-5 text-center text-sm text-stone-400">
+        <p className="mb-5 text-center text-sm text-fg-2">
           Ask the customer for their 4-digit order OTP.
         </p>
         <OtpInput value={otp} onChange={setOtp} autoFocus />
 
         {isCashOrder && (
           <div className="mt-5">
-            <label htmlFor={`cash-${order.id}`} className="mb-1.5 block text-sm font-medium text-stone-300">
+            <label htmlFor={`cash-${order.id}`} className="mb-1.5 block text-sm font-medium text-fg">
               Cash received — leave blank if exact
             </label>
             <Input
@@ -286,11 +286,11 @@ export function DeliveryActions({
               onChange={(e) => setCashReceived(e.target.value)}
               placeholder={String(total)}
             />
-            <p className="mt-1.5 text-xs text-stone-500">
+            <p className="mt-1.5 text-xs text-fg-3">
               No change? Enter what they handed over — the difference goes to their wallet.
             </p>
             {changeTooBig ? (
-              <p className="mt-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300">
+              <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-xs font-medium text-danger">
                 Difference is over {formatCurrency(DOOR_CHANGE_MAX, currency)}. Collect the exact
                 amount, or take the payment on the shop QR instead.
               </p>
@@ -299,8 +299,8 @@ export function DeliveryActions({
                 <p
                   className={`mt-2 rounded-lg px-3 py-2 text-xs font-medium ${
                     changeDelta > 0
-                      ? "bg-lime-400/10 text-lime-300"
-                      : "bg-amber-400/10 text-amber-300"
+                      ? "bg-accent/10 text-accent"
+                      : "bg-warn/10 text-warn"
                   }`}
                 >
                   {changeDelta > 0
@@ -312,7 +312,7 @@ export function DeliveryActions({
           </div>
         )}
 
-        <div className="mt-6 grid grid-cols-2 gap-2.5">
+        <div className="mt-6 btn-row">
           <Button variant="outline" className="w-full" onClick={closeOtp} disabled={pending}>
             Cancel
           </Button>
@@ -329,19 +329,19 @@ export function DeliveryActions({
       <Modal open={showUpi} onClose={closeUpi} title={upiPaid ? "Payment confirmed" : "Pay to shop UPI"}>
         {upiPaid ? (
           <div className="flex flex-col items-center py-4 text-center">
-            <CheckCircle2 className="h-14 w-14 text-lime-400" />
-            <p className="mt-3 text-lg font-bold text-white">
+            <CheckCircle2 className="h-14 w-14 text-accent" />
+            <p className="mt-3 text-lg font-medium text-fg">
               Paid {formatCurrency(order.total_amount, currency)} via UPI
             </p>
-            <p className="mt-1 text-sm text-stone-400">Money received in the shop&apos;s account · Order delivered ✓</p>
+            <p className="mt-1 text-sm text-fg-2">Money received in the shop&apos;s account · Order delivered ✓</p>
             <Button className="mt-5 w-full" onClick={closeUpi}>
               Done
             </Button>
           </div>
         ) : (
           <>
-            <div className="mb-5 flex flex-col items-center rounded-2xl bg-white p-4 shadow-lg">
-              <p className="num max-w-full text-2xl font-extrabold text-stone-900">
+            <div className="mb-5 flex flex-col items-center rounded-panel bg-white p-4 shadow-lg">
+              <p className="num max-w-full text-2xl font-medium text-fg">
                 {formatCurrency(order.total_amount, currency)}
               </p>
               <Image
@@ -354,7 +354,7 @@ export function DeliveryActions({
               />
             </div>
             <OtpInput value={upiOtp} onChange={setUpiOtp} autoFocus />
-            <div className="mt-6 grid grid-cols-2 gap-2.5">
+            <div className="mt-6 btn-row">
               <Button variant="outline" className="w-full" onClick={closeUpi} disabled={pending}>
                 Cancel
               </Button>

@@ -42,11 +42,11 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
         back={{ href: "/admin/users", label: "Users" }}
         title={user.full_name ?? user.email ?? "User"}
         description={`${user.email ?? ""} · joined ${formatDate(user.created_at)}`}
-        actions={
-          <>
+        meta={
+          <span className="inline-flex gap-2">
             <Badge tone={user.role === "admin" ? "accent" : user.role === "banned" ? "danger" : "neutral"}>{user.role[0].toUpperCase() + user.role.slice(1)}</Badge>
             {!user.is_active && <Badge tone="neutral">Deactivated</Badge>}
-          </>
+          </span>
         }
       />
       <StatGrid cols={4}>

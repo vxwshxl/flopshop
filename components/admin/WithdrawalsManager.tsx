@@ -208,7 +208,7 @@ export function WithdrawalsManager({
             <Label htmlFor="w-note">Note</Label>
             <Input id="w-note" value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="btn-row">
             <Button type="button" variant="ghost" onClick={() => { setOpen(false); setEditing(null); }}>
               Cancel
             </Button>

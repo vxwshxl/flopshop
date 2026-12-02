@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useUrlParams } from "@/lib/hooks/useUrlParams";
 import toast from "react-hot-toast";
 import { ArrowLeftRight, ArrowUpRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { Page, PageHeader, Panel, Leader, Receipt, ReceiptRule, Amount, Field } from "@/components/admin/kit";
@@ -13,7 +14,7 @@ import { Input, Select } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Modal } from "@/components/ui/modal";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { byDate, byNum, byText } from "@/lib/hooks/useTableControls";
+import { byDate, byNum } from "@/lib/hooks/useTableControls";
 import { formatDate } from "@/lib/utils/formatters";
 import { cn } from "@/lib/utils/cn";
 import {
@@ -25,7 +26,7 @@ import {
   tagMethodBulkAction,
   type EntryInput,
 } from "@/app/admin/cashbook/actions";
-import type { CashBookSummary, CashFlow, FlowSource } from "@/lib/server/cashbook";
+import type { CashBookPage, CashFlow, FlowSource } from "@/lib/server/cashbook";
 
 type Pocket = "all" | "cash" | "upi" | "untagged";
 type Row = CashFlow & { running: number | null };
@@ -60,61 +61,32 @@ const SOURCE_TEXT: Record<FlowSource, string> = {
 };
 
 export function CashBookView({
-  flows,
-  summary,
+  book,
   currency,
   season,
   allTime,
   today,
 }: {
-  flows: CashFlow[];
-  summary: CashBookSummary;
+  book: CashBookPage;
   currency: string;
   season: { name: string; startedOn: string } | null;
   allTime: boolean;
   today: string;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const [pocket, setPocket] = useState<Pocket>("all");
-  const [source, setSource] = useState<"all" | FlowSource>("all");
+  const url = useUrlParams();
+  const { summary, counts } = book;
+  const rows: Row[] = book.rows;
+  const pocket = (url.get("pocket", "all") || "all") as Pocket;
+  const source = (url.get("type", "all") || "all") as "all" | FlowSource;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<CashFlow | "new" | null>(null);
   const [moving, setMoving] = useState(false);
   const [deleting, setDeleting] = useState<CashFlow | null>(null);
   const [busy, setBusy] = useState(false);
-
-  // Running balance per pocket, written in book order (oldest first).
-  const rows = useMemo<Row[]>(() => {
-    const run = { cash: 0, upi: 0 };
-    return flows.map((f) => {
-      if (!f.account) return { ...f, running: null };
-      run[f.account] += f.amount;
-      return { ...f, running: Math.round(run[f.account] * 100) / 100 };
-    });
-  }, [flows]);
-
-  const counts = useMemo(
-    () => ({
-      all: rows.length,
-      cash: rows.filter((r) => r.account === "cash").length,
-      upi: rows.filter((r) => r.account === "upi").length,
-      untagged: rows.filter((r) => !r.account).length,
-    }),
-    [rows]
-  );
-
-  const shown = useMemo(
-    () =>
-      rows.filter(
-        (r) =>
-          (pocket === "all" || (pocket === "untagged" ? !r.account : r.account === pocket)) &&
-          (source === "all" || r.source === source)
-      ),
-    [rows, pocket, source]
-  );
-
-  const sourcesPresent = useMemo(() => SOURCE_ORDER.filter((s) => rows.some((r) => r.source === s)), [rows]);
+  const setPocket = (v: Pocket) => url.set({ pocket: v === "all" ? null : v });
+  const setSource = (v: "all" | FlowSource) => url.set({ type: v === "all" ? null : v });
+  const sourcesPresent = SOURCE_ORDER.filter((s) => book.sources.includes(s));
 
   async function tag(row: CashFlow, method: "cash" | "upi") {
     if (!row.tag) return;
@@ -166,7 +138,6 @@ export function CashBookView({
           {r.detail && <p className="truncate text-xs text-fg-3">{r.detail}</p>}
         </div>
       ),
-      sort: byText((r) => r.label),
       mobile: "title",
       className: "max-w-[22rem]",
     },
@@ -260,7 +231,7 @@ export function CashBookView({
             {season && (
               <Segmented
                 value={allTime ? "all" : "season"}
-                onChange={(v) => router.push(v === "all" ? `${pathname}?scope=all` : pathname)}
+                onChange={(v) => url.set({ scope: v === "all" ? "all" : null })}
                 options={[
                   { value: "season", label: "This season" },
                   { value: "all", label: "All time" },
@@ -332,10 +303,7 @@ export function CashBookView({
                 size="sm"
                 variant="outline"
                 className="mt-3"
-                onClick={() => {
-                  setPocket("untagged");
-                  setSource("all");
-                }}
+                onClick={() => url.set({ pocket: "untagged", type: null })}
               >
                 Review and tag
               </Button>
@@ -345,10 +313,10 @@ export function CashBookView({
       </div>
 
       <DataTable
-        rows={shown}
+        rows={rows}
+        server={{ total: book.total }}
         columns={columns}
         rowKey={(r) => r.id}
-        persistKey="admin:cashbook"
         initialSort="date"
         initialDir="desc"
         pageSize={50}
@@ -379,19 +347,16 @@ export function CashBookView({
             </Select>
           </>
         }
-        summary={(visible) => {
-          const sum = visible.reduce((s, r) => s + r.amount, 0);
-          return (
-            <span>
-              {visible.length} entries · net <Amount value={sum} currency={currency} signed className="text-fg" />
-            </span>
-          );
-        }}
+        summary={() => (
+          <span>
+            {book.total} entries · net <Amount value={book.net} currency={currency} signed className="text-fg" />
+          </span>
+        )}
         selection={pocket === "untagged" ? { selected, onChange: setSelected, label: (r) => r.label } : undefined}
         selectionBar={(sel) => (
           <>
             <span className="text-fg">{sel.size} selected</span>
-            <span className="ml-auto flex gap-2">
+            <span className="btn-row sm:ml-auto sm:w-auto sm:min-w-[16rem]">
               <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())} disabled={busy}>
                 Clear
               </Button>

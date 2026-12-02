@@ -54,10 +54,10 @@ export function StoreGrid({ categories, products, currency = "₹" }: Props) {
 
   return (
     <div>
-      <div className="sticky top-16 z-30 border-b border-white/10 bg-black py-3">
+      <div className="sticky top-16 z-30 border-b border-line bg-surface-2 py-3">
         <div className="mx-auto max-w-5xl px-4">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-3" />
             <input
               type="search"
               value={query}
@@ -71,14 +71,14 @@ export function StoreGrid({ categories, products, currency = "₹" }: Props) {
               aria-label="Search products"
               autoComplete="off"
               enterKeyHint="search"
-              className="h-11 w-full appearance-none rounded-full border border-white/15 bg-white/5 pl-10 pr-10 text-sm text-white placeholder:text-white/40 focus:border-lime-400 focus:outline-none focus:ring-2 focus:ring-lime-400/30 [&::-webkit-search-cancel-button]:hidden"
+              className="h-11 w-full appearance-none rounded-full border border-line-2 bg-surface-2 pl-10 pr-10 text-sm text-fg placeholder:text-fg-3 focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/20 [&::-webkit-search-cancel-button]:hidden"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Clear search"
-                className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-white/50 transition hover:bg-white/10 hover:text-white"
+                className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -100,7 +100,7 @@ export function StoreGrid({ categories, products, currency = "₹" }: Props) {
 
       <div className="mx-auto max-w-5xl px-4 py-4">
         {filtered.length === 0 ? (
-          <div className="py-20 text-center text-stone-400">
+          <div className="py-20 text-center text-fg-2">
             {q ? `No products match “${query.trim()}”.` : "No products in this category yet."}
           </div>
         ) : (
@@ -118,11 +118,11 @@ export function StoreGrid({ categories, products, currency = "₹" }: Props) {
             href="/cart"
             className="mx-auto flex max-w-lg items-center justify-between rounded-2xl bg-lime-400 px-5 py-3.5 text-stone-950 shadow-[0_18px_40px_-12px_rgba(248,203,70,0.7)] ring-1 ring-black/5 transition hover:bg-lime-300"
           >
-            <div className="flex items-center gap-2 text-sm font-bold">
+            <div className="flex items-center gap-2 text-sm font-medium">
               <ShoppingCart className="h-5 w-5" />
               {count} item{count > 1 ? "s" : ""} • {formatCurrency(subtotal, currency)}
             </div>
-            <span className="flex items-center gap-1 text-sm font-extrabold">Checkout →</span>
+            <span className="flex items-center gap-1 text-sm font-medium">Checkout →</span>
           </Link>
         </div>
       )}

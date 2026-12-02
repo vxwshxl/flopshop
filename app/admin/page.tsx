@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { fetchAllRows } from "@/lib/supabase/paginate";
 import { getCurrentSeason, getSettings } from "@/lib/supabase/queries";
-import { loadCashBook } from "@/lib/server/cashbook";
+import { loadCashSummary } from "@/lib/server/cashbook";
 import { Page, PageHeader, Panel, Stat, StatGrid, Leader, Receipt, ReceiptRule, Amount, EmptyState } from "@/components/admin/kit";
 import { RevenueChart } from "@/components/admin/DashboardCharts";
 import { CategoryPie } from "@/components/admin/CategoryPie";
@@ -11,152 +10,87 @@ import { DashboardRangeSelect } from "@/components/admin/DashboardRangeSelect";
 import { DASHBOARD_RANGES, type DashboardRange } from "@/lib/constants/dashboard";
 import { OrderStatusBadge } from "@/components/store/OrderStatusBadge";
 import { formatCurrency, formatDate, formatTime, getISTTimeBounds, toISTDate, istDateString } from "@/lib/utils/formatters";
-import { rootCategoryId } from "@/lib/utils/categories";
 import type { OrderStatus, OrderType } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-/** Only what the figures, the revenue series and the category list read. */
-interface DashOrder {
-  status: string;
-  total_amount: number;
-  created_at: string;
-  delivery_person_earning: number;
-  admin_delivery_earning: number;
-  order_items: { total_price: number; product: { category_id: string | null } | null }[];
+interface DashData {
+  bucket: "day" | "month";
+  first: string | null;
+  revenue: number;
+  orders: number;
+  pending: number;
+  out: number;
+  partner: number;
+  shop: number;
+  series: { t: string; revenue: number; orders: number }[];
+  categories: { name: string; value: number }[];
+  dues: number;
+  wallet_debt: number;
+  active_products: number;
+  low_count: number;
+  low: { id: string; name: string; stock: number }[];
+  recent: { id: string; order_number: string; customer_name: string; order_type: OrderType; status: OrderStatus; total_amount: number; created_at: string; payment_status: string }[];
 }
 
-interface RecentOrder {
-  id: string;
-  order_number: string;
-  customer_name: string;
-  order_type: OrderType;
-  status: OrderStatus;
-  total_amount: number;
-  created_at: string;
-  payment_status: string;
+/** Fill the gaps between buckets so the line doesn't skip empty days or months. */
+function fillSeries(d: DashData, start: Date, end: Date) {
+  const byKey = new Map(d.series.map((p) => [p.t.slice(0, d.bucket === "month" ? 7 : 10), p]));
+  const out: { date: string; revenue: number; orders: number }[] = [];
+  const c = toISTDate(start);
+  const stop = toISTDate(end);
+  if (d.bucket === "month") {
+    c.setDate(1);
+    for (; c <= stop; c.setMonth(c.getMonth() + 1)) {
+      const key = `${c.getFullYear()}-${String(c.getMonth() + 1).padStart(2, "0")}`;
+      const p = byKey.get(key);
+      out.push({ date: c.toLocaleDateString("en-IN", { month: "short", year: "2-digit" }), revenue: Number(p?.revenue ?? 0), orders: Number(p?.orders ?? 0) });
+    }
+  } else {
+    for (; c <= stop; c.setDate(c.getDate() + 1)) {
+      const key = `${c.getFullYear()}-${String(c.getMonth() + 1).padStart(2, "0")}-${String(c.getDate()).padStart(2, "0")}`;
+      const p = byKey.get(key);
+      out.push({ date: c.toLocaleDateString("en-IN", { day: "2-digit", month: "short" }), revenue: Number(p?.revenue ?? 0), orders: Number(p?.orders ?? 0) });
+    }
+  }
+  return out;
 }
 
 export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const supabase = await createClient();
   const [sp, settings, season] = await Promise.all([searchParams, getSettings(), getCurrentSeason()]);
-  const fallback: DashboardRange = season ? "season" : "month";
+  const fallback: DashboardRange = "all";
   const asked = sp.range ?? "";
   const range: DashboardRange =
     asked in DASHBOARD_RANGES && (asked !== "season" || season) ? (asked as DashboardRange) : fallback;
   const { label: rangeLabel, days: rangeDays, offsetDays } = DASHBOARD_RANGES[range];
-
   const bounds =
-    range === "season" && season
-      ? { since: new Date(season.started_at), until: new Date() }
-      : getISTTimeBounds(rangeDays, offsetDays ?? 0);
-  const sinceISO = bounds.since.toISOString();
-  const untilISO = bounds.until.toISOString();
+    range === "all"
+      ? null
+      : range === "season" && season
+        ? { since: new Date(season.started_at), until: new Date() }
+        : getISTTimeBounds(rangeDays, offsetDays ?? 0);
   const currency = settings.currency_symbol ?? "₹";
 
-  const [orders, { data: recentRaw }, { data: products }, { data: categories }, { data: owing }, { data: debts }, book] =
-    await Promise.all([
-      fetchAllRows<DashOrder>((from, to) =>
-        supabase
-          .from("orders")
-          .select(
-            "status, total_amount, created_at, delivery_person_earning, admin_delivery_earning, order_items(total_price, product:products(category_id))"
-          )
-          .gte("created_at", sinceISO)
-          .lt("created_at", untilISO)
-          .order("created_at", { ascending: false })
-          .order("id", { ascending: false })
-          .range(from, to)
-      ),
-      supabase
-        .from("orders")
-        .select("id, order_number, customer_name, order_type, status, total_amount, created_at, payment_status")
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(8),
-      supabase.from("products").select("id, name, current_stock, minimum_stock").eq("is_active", true),
-      supabase.from("categories").select("id, name, parent_id"),
-      // Money still owed on orders — independent of the range.
-      supabase
-        .from("orders")
-        .select("total_amount, amount_paid")
-        .neq("status", "cancelled")
-        .in("payment_status", ["pending", "partial"]),
-      supabase.from("wallets").select("balance").lt("balance", 0),
-      season ? loadCashBook(season.started_at) : Promise.resolve(null),
-    ]);
-
-  const productList = (products as { id: string; name: string; current_stock: number; minimum_stock: number }[] | null) ?? [];
-  const cats = (categories as { id: string; name: string; parent_id: string | null }[] | null) ?? [];
-  const catName = new Map(cats.map((c) => [c.id, c.name]));
-  const parentById = new Map(cats.map((c) => [c.id, c.parent_id]));
-  const recent = (recentRaw as RecentOrder[] | null) ?? [];
-
-  const live = orders.filter((o) => o.status !== "cancelled");
-  const revenue = live.reduce((s, o) => s + Number(o.total_amount), 0);
-  const aov = live.length ? revenue / live.length : 0;
-  const pending = orders.filter((o) => o.status === "pending").length;
-  const outForDelivery = orders.filter((o) => o.status === "out_for_delivery").length;
-  const lowStock = productList
-    .filter((p) => p.current_stock <= p.minimum_stock)
-    .sort((a, b) => a.current_stock - b.current_stock);
-  const dues = ((owing as { total_amount: number; amount_paid: number | null }[] | null) ?? []).reduce(
-    (s, o) => s + Math.max(Number(o.total_amount) - Number(o.amount_paid ?? 0), 0),
-    0
-  );
-  const walletDebt = ((debts as { balance: number }[] | null) ?? []).reduce((s, w) => s - Number(w.balance), 0);
-  const delivery = live.reduce(
-    (acc, o) => ({ person: acc.person + Number(o.delivery_person_earning), shop: acc.shop + Number(o.admin_delivery_earning) }),
-    { person: 0, shop: 0 }
-  );
-
-  // ── Revenue series: days for short ranges, months for long ones ──────────
-  const points = live.map((o) => ({ ist: toISTDate(o.created_at), amount: Number(o.total_amount) }));
-  let chartStart = bounds.since;
-  if (range === "all") {
-    if (points.length) {
-      const oldest = new Date(points[points.length - 1].ist);
-      oldest.setHours(0, 0, 0, 0);
-      chartStart = new Date(Date.UTC(oldest.getFullYear(), oldest.getMonth(), oldest.getDate()) - 5.5 * 3600 * 1000);
-    } else chartStart = new Date();
-  }
-  const spanDays = Math.max(1, Math.ceil((bounds.until.getTime() - chartStart.getTime()) / 86_400_000));
-  const bucket = new Map<string, { revenue: number; orders: number }>();
-  const add = (k: string, amount: number) => {
-    const b = bucket.get(k) ?? { revenue: 0, orders: 0 };
-    b.revenue += amount;
-    b.orders += 1;
-    bucket.set(k, b);
-  };
-  const series: { date: string; revenue: number; orders: number }[] = [];
-  if (spanDays > 62) {
-    const mk = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`;
-    points.forEach((p) => add(mk(p.ist), p.amount));
-    const c = toISTDate(chartStart);
-    c.setDate(1);
-    const end = toISTDate(bounds.until);
-    end.setDate(1);
-    for (; c <= end; c.setMonth(c.getMonth() + 1))
-      series.push({ date: c.toLocaleDateString("en-IN", { month: "short", year: "2-digit" }), revenue: 0, orders: 0, ...bucket.get(mk(c)) });
-  } else {
-    points.forEach((p) => add(p.ist.toDateString(), p.amount));
-    const end = toISTDate(new Date(bounds.until.getTime() - 1));
-    for (const d = toISTDate(chartStart); d <= end; d.setDate(d.getDate() + 1))
-      series.push({ date: d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" }), revenue: 0, orders: 0, ...bucket.get(d.toDateString()) });
-  }
-
-  // ── Sales by top-level category ──────────────────────────────────────────
-  const catTotals = new Map<string, number>();
-  live.forEach((o) =>
-    o.order_items?.forEach((it) => {
-      const own = it.product?.category_id;
-      const id = own ? rootCategoryId(own, parentById) : "none";
-      catTotals.set(id, (catTotals.get(id) ?? 0) + Number(it.total_price));
-    })
-  );
-  const byCategory = [...catTotals.entries()]
-    .map(([id, value]) => ({ name: catName.get(id) ?? "Uncategorised", value }))
-    .sort((a, b) => b.value - a.value);
+  const [{ data, error }, book] = await Promise.all([
+    supabase.rpc("admin_dashboard", { p_since: bounds?.since.toISOString() ?? null, p_until: bounds?.until.toISOString() ?? null }),
+    season ? loadCashSummary(season.started_at) : Promise.resolve(null),
+  ]);
+  if (error) throw new Error(error.message);
+  const d = data as DashData;
+  const revenue = Number(d.revenue);
+  const aov = d.orders ? revenue / d.orders : 0;
+  const start = bounds?.since ?? (d.first ? new Date(d.first) : new Date());
+  const series = fillSeries(d, start, bounds?.until ?? new Date());
+  const delivery = { person: Number(d.partner), shop: Number(d.shop) };
+  const lowStock = d.low;
+  const byCategory = d.categories.map((c) => ({ name: c.name, value: Number(c.value) }));
+  const recent = d.recent;
+  const dues = Number(d.dues);
+  const walletDebt = Number(d.wallet_debt);
+  const live = { length: Number(d.orders) };
+  const pending = Number(d.pending);
+  const outForDelivery = Number(d.out);
 
   const today = istDateString();
 
@@ -165,12 +99,14 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
       <PageHeader
         title="Dashboard"
         description={
-          range === "season" && season
-            ? `${season.name}, since ${formatDate(season.started_at)}`
-            : range === "today" || range === "yesterday"
-              ? formatDate(bounds.since)
-              : range === "all"
-                ? "Everything since the shop opened"
+          !bounds
+            ? d.first
+              ? `Everything since ${formatDate(d.first)}`
+              : "Everything so far"
+            : range === "season" && season
+              ? `${season.name}, since ${formatDate(season.started_at)}`
+              : range === "today" || range === "yesterday"
+                ? formatDate(bounds.since)
                 : `${formatDate(bounds.since)} to today`
         }
         actions={<DashboardRangeSelect value={range} hasSeason={!!season} fallback={fallback} />}
@@ -188,9 +124,9 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         />
         <Stat
           label="Low stock"
-          value={lowStock.length}
-          hint={`of ${productList.length} active products`}
-          tone={lowStock.length ? "danger" : undefined}
+          value={d.low_count}
+          hint={`of ${d.active_products} active products`}
+          tone={d.low_count ? "danger" : undefined}
           href="/admin/products?stock=low"
         />
       </StatGrid>
@@ -327,20 +263,20 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
             <p className="py-4 text-[13px] text-fg-3">Everything is above its minimum</p>
           ) : (
             <ul className="flex flex-col gap-2">
-              {lowStock.slice(0, 8).map((p) => (
+              {lowStock.map((p) => (
                 <li key={p.id} className="leader text-sm">
                   <Link href={`/admin/products/${p.id}`} className="leader-label text-fg-2 hover:text-fg">
                     {p.name}
                   </Link>
-                  <span className={`leader-value ${p.current_stock <= 0 ? "text-danger" : "text-warn"}`}>
-                    {p.current_stock} left
+                  <span className={`leader-value ${p.stock <= 0 ? "text-danger" : "text-warn"}`}>
+                    {p.stock} left
                   </span>
                 </li>
               ))}
-              {lowStock.length > 8 && (
+              {d.low_count > 8 && (
                 <li className="pt-1 text-xs text-fg-3">
                   <Link href="/admin/products?stock=low" className="hover:text-fg">
-                    {lowStock.length - 8} more
+                    {d.low_count - 8} more
                   </Link>
                 </li>
               )}

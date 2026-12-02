@@ -122,7 +122,7 @@ export function OrderManagePanel({
   async function confirmCancel() {
     if (!statusTarget) return;
     if (!cancelReason.trim()) {
-      toast.error("Please provide a cancellation reason.");
+      toast.error("Please provide a cancellation reason");
       return;
     }
 
@@ -188,7 +188,7 @@ export function OrderManagePanel({
 
   function savePayment() {
     if (hasCredit && !hasWalletOwner) {
-      toast.error("This order has no customer wallet to charge.");
+      toast.error("This order has no customer wallet to charge");
       return;
     }
     run(
@@ -472,7 +472,7 @@ export function OrderManagePanel({
           maxLength={4}
           className="mb-4 w-full tracking-[0.4em]"
         />
-        <div className="flex justify-end gap-2">
+        <div className="btn-row">
           <Button variant="outline" onClick={() => setShowOtpModal(false)} disabled={pending}>
             Cancel
           </Button>
@@ -494,7 +494,7 @@ export function OrderManagePanel({
           placeholder="e.g. item out of stock"
           className="mb-4 w-full"
         />
-        <div className="flex justify-end gap-2">
+        <div className="btn-row">
           <Button variant="outline" onClick={() => setShowCancelModal(false)} disabled={pending}>
             Back
           </Button>

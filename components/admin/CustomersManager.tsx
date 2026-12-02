@@ -93,14 +93,6 @@ export function CustomersManager({
     router.refresh();
   }
 
-  function toggleSelect(id: string) {
-    setSelected((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
-  }
 
   const selectedCustomers = customers.filter((c) => selected.has(c.id));
 
@@ -251,7 +243,7 @@ export function CustomersManager({
         selectionBar={(sel) => (
           <>
             <span className="text-fg">{sel.size} selected</span>
-            <span className="ml-auto flex gap-2">
+            <span className="btn-row sm:ml-auto sm:w-auto sm:min-w-[16rem]">
               <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
                 Clear
               </Button>

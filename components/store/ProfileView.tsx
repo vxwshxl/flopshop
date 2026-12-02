@@ -27,7 +27,7 @@ export function ProfileView({ profile, hostels }: { profile: Profile; hostels: H
     e.preventDefault();
     // Phone, room and hostel are mandatory — orders can't be delivered without them.
     if (!form.phone.trim() || !form.room_number.trim() || !form.hostel_block.trim()) {
-      return toast.error("Please fill in your phone, room number, and hostel.");
+      return toast.error("Please fill in your phone, room number, and hostel");
     }
     setSaving(true);
     try {
@@ -61,7 +61,7 @@ export function ProfileView({ profile, hostels }: { profile: Profile; hostels: H
 
   return (
     <div>
-      <form onSubmit={save} className="glass space-y-4 rounded-2xl p-5">
+      <form onSubmit={save} className="glass space-y-4 rounded-panel p-5">
         <div>
           <Label>Full name</Label>
           <Input value={form.full_name} onChange={set("full_name")} />
@@ -87,9 +87,9 @@ export function ProfileView({ profile, hostels }: { profile: Profile; hostels: H
             ))}
           </Select>
         </div>
-        <div className="num-row rounded-lg bg-white/5 px-3 py-2 text-sm">
-          <span className="text-white/50">Account</span>
-          <span className="font-semibold capitalize text-white">{profile.role}</span>
+        <div className="num-row rounded-lg bg-surface-2 px-3 py-2 text-sm">
+          <span className="text-fg-2">Account</span>
+          <span className="font-medium capitalize text-fg">{profile.role}</span>
         </div>
         <Button type="submit" loading={saving} className="w-full">
           Complete Profile

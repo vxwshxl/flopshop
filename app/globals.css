@@ -4,8 +4,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-figtree);
+  /* No monospace in the interface: "mono" figures use the same family with
+     tabular numbers, so codes and amounts align without the terminal look. */
+  --font-mono: var(--font-figtree);
 
   /* ── FlopShop interface tokens ──────────────────────────────────────────
      A graphite ramp for every surface, three text roles, one accent (the
@@ -59,6 +61,13 @@ body {
 body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* Figures line up in every column: prices, counts, order numbers. */
+.font-mono,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
 }
 
 * {
@@ -278,7 +287,6 @@ input[type="number"] {
 }
 .leader > .leader-value {
   order: 2;
-  font-family: var(--font-geist-mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -307,4 +315,19 @@ input[type="number"] {
 .fade-in { animation: fade-in 160ms ease-out both; }
 @media (prefers-reduced-motion: reduce) {
   .sheet-in, .layer-in, .fade-in { animation: none; }
+}
+
+/* ============ Button rows ============
+   Two or more buttons side by side share the row equally (50/50, thirds…).
+   When a button would get narrower than ~8.5rem they stack, one per line. */
+.btn-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: 0.5rem;
+  width: 100%;
+}
+.btn-row > *,
+.btn-row > a > button {
+  width: 100%;
+  min-width: 0;
 }

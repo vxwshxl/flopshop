@@ -46,11 +46,11 @@ export function PageHeader({
         )}
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-[22px] font-medium leading-tight tracking-[-0.01em] text-fg sm:text-2xl">{title}</h1>
-          {meta && <span className="font-mono text-[13px] tabular-nums text-fg-3">{meta}</span>}
+          {meta && <span className="text-sm tabular-nums text-fg-3">{meta}</span>}
         </div>
         {description && <p className="mt-1.5 max-w-2xl text-sm text-fg-2">{description}</p>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="btn-row sm:w-auto sm:min-w-[18rem] sm:max-w-[34rem] sm:shrink-0">{actions}</div>}
     </header>
   );
 }

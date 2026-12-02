@@ -15,7 +15,7 @@ import type { Order, OrderItem, SettingsMap } from "@/lib/types";
 
 type Row = Order & { order_items?: OrderItem[] };
 
-export function InvoicesList({ orders, settings }: { orders: Row[]; settings: SettingsMap }) {
+export function InvoicesList({ orders, total, revenue, settings }: { orders: Row[]; total: number; revenue: number; settings: SettingsMap }) {
   const currency = settings.currency_symbol ?? "₹";
   const [target, setTarget] = useState<Row | null>(null);
 
@@ -23,11 +23,10 @@ export function InvoicesList({ orders, settings }: { orders: Row[]; settings: Se
     {
       key: "invoice",
       header: "Invoice",
-      sort: byText((o) => o.invoice_number ?? o.order_number),
       mobile: "subtitle",
       cell: (o) => <span className="font-mono text-[13px] text-fg">{o.invoice_number ?? o.order_number}</span>,
     },
-    { key: "customer", header: "Customer", sort: byText((o) => o.customer_name), mobile: "title", cell: (o) => <span className="text-fg">{o.customer_name}</span> },
+    { key: "customer", header: "Customer", sort: byText((o) => o.customer_name), defaultDir: "asc", mobile: "title", cell: (o) => <span className="text-fg">{o.customer_name}</span> },
     {
       key: "date",
       header: "Date",
@@ -77,18 +76,19 @@ export function InvoicesList({ orders, settings }: { orders: Row[]; settings: Se
     <>
       <DataTable
         rows={orders}
+        server={{ total }}
         columns={columns}
         rowKey={(o) => o.id}
         onRowClick={setTarget}
-        persistKey="admin:invoices"
         initialSort="date"
         initialDir="desc"
+        pageSize={25}
         fill
         search={{ fields: (o) => [o.invoice_number, o.order_number, o.customer_name, o.customer_phone], placeholder: "Invoice number or customer" }}
         dateField={(o) => o.created_at}
-        summary={(rows) => (
+        summary={() => (
           <span>
-            {rows.length} · <Amount value={rows.filter((o) => o.status !== "cancelled").reduce((s, o) => s + Number(o.total_amount), 0)} currency={currency} className="text-fg" />
+            {total} · <Amount value={revenue} currency={currency} className="text-fg" />
           </span>
         )}
       />

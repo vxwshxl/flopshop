@@ -32,7 +32,7 @@ export function OrderCustomerEdit({ order }: { order: Order }) {
   function save(e: React.FormEvent) {
     e.preventDefault();
     if (!form.customer_name.trim()) {
-      toast.error("Customer name is required.");
+      toast.error("Customer name is required");
       return;
     }
     startTransition(async () => {
@@ -89,7 +89,7 @@ export function OrderCustomerEdit({ order }: { order: Order }) {
               />
             </div>
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="btn-row">
             <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={pending}>
               Cancel
             </Button>

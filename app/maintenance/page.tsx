@@ -11,7 +11,7 @@ export default function MaintenancePage() {
       title="Down for maintenance"
       message="The shop is temporarily unavailable while we make some improvements. Please check back shortly."
       icon={<Wrench className="h-10 w-10" strokeWidth={2.2} />}
-      action={<span className="text-sm text-white/40">We&apos;ll be back soon.</span>}
+      action={<span className="text-sm text-fg-3">We&apos;ll be back soon.</span>}
     />
   );
 }

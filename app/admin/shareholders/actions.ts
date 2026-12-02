@@ -2,8 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
-import { fetchAllRows } from "@/lib/supabase/paginate";
-import { shareholderShare, type ProfitOrder } from "@/lib/utils/shareholders";
 import type { Role, Shareholder } from "@/lib/types";
 
 async function currentUser(): Promise<{ id: string; isAdmin: boolean } | null> {
@@ -21,8 +19,6 @@ async function requireAdmin(): Promise<{ id: string } | null> {
   return u?.isAdmin ? { id: u.id } : null;
 }
 
-const ORDER_SELECT =
-  "created_at, status, subtotal, admin_delivery_earning, order_items(quantity, cost_price)";
 
 /**
  * Settle a single shareholder at their own time: snapshot the profit accrued to
@@ -56,44 +52,15 @@ export async function settleShareholderAction(
   if (hErr || !holder) return { ok: false, error: "Shareholder not found." };
   const sh = holder as Shareholder;
 
-  // This shareholder's own last cutoff + whatever that settlement left unpaid.
-  const { data: last } = await admin
-    .from("shareholder_settlements")
-    .select("settled_through, carry_forward")
-    .eq("shareholder_id", shareholderId)
-    .order("settled_through", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const prev = last as { settled_through: string; carry_forward: number | string } | null;
-  // A new season means everything before it was already shared out, so profit
-  // counts from whichever is later: their last payout or the season start.
-  const { data: season } = await admin.from("seasons").select("started_at").order("started_at", { ascending: false }).limit(1).maybeSingle();
-  const seasonStart = (season as { started_at: string } | null)?.started_at ?? null;
-  const lastCut = prev?.settled_through ?? null;
-  const sinceIso = seasonStart && (!lastCut || seasonStart > lastCut) ? seasonStart : lastCut;
-  // Carry-over from before the season was paid out with that season's shares.
-  const prevCarry = seasonStart && lastCut && seasonStart > lastCut ? 0 : Number(prev?.carry_forward ?? 0);
-
+  // What they're owed right now, added up by the database with the same rule
+  // the page shows: since the later of their last payout and the season start.
   const cutoff = new Date().toISOString();
-  // The amount this writes into `shareholder_settlements` is a sum over every
-  // qualifying order, so it has to page past PostgREST's 1000-row cap — a short
-  // read here doesn't just display a wrong number, it records one.
-  let orders: ProfitOrder[];
-  try {
-    orders = await fetchAllRows<ProfitOrder>((from, to) =>
-      admin
-        .from("orders")
-        .select(ORDER_SELECT)
-        .not("status", "eq", "cancelled")
-        .lte("created_at", cutoff)
-        .order("id")
-        .range(from, to)
-    );
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Could not load orders." };
-  }
-
-  const { base, amount: due } = shareholderShare(orders, sh, sinceIso, prevCarry);
+  const supabase = await createClient();
+  const { data: duesRaw, error: dErr } = await supabase.rpc("admin_shareholder_dues");
+  if (dErr) return { ok: false, error: dErr.message };
+  const d = (duesRaw as { holders: Record<string, { base: number; amount: number }> }).holders[sh.id];
+  const base = Number(d?.base ?? 0);
+  const due = Number(d?.amount ?? 0);
   if (due <= 0) return { ok: false, error: `Nothing outstanding to settle for ${sh.name}.` };
 
   // Pay the full balance unless a smaller amount was asked for.

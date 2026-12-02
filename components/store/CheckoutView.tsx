@@ -87,8 +87,8 @@ export function CheckoutView({
   async function placeOrder(e: React.FormEvent) {
     e.preventDefault();
     const liveOpen = typeof isOpen === "boolean" ? isOpen : shopOpen;
-    if (!liveOpen) return toast.error("The shop is currently closed.");
-    if (payWithWallet && !walletCovers) return toast.error("Not enough wallet credit for this order.");
+    if (!liveOpen) return toast.error("The shop is currently closed");
+    if (payWithWallet && !walletCovers) return toast.error("Not enough wallet credit for this order");
     setSubmitting(true);
     const res = await fetch("/api/orders", {
       method: "POST",
@@ -124,34 +124,34 @@ export function CheckoutView({
 
   // Only the cart needs to be hydrated before we can render. User/profile load
   // is best-effort (it just prefills the form), so don't block checkout on it.
-  if (!hydrated) return <div className="p-10 text-center text-stone-400">Loading...</div>;
+  if (!hydrated) return <div className="p-10 text-center text-fg-2">Loading...</div>;
 
   if (placed) {
     return (
       <div className="mx-auto max-w-md px-4 py-14">
-        <div className="glass flex flex-col items-center rounded-3xl px-6 py-12 text-center">
+        <div className="glass flex flex-col items-center rounded-panel px-6 py-12 text-center">
           <div className="relative mb-5 grid h-24 w-24 place-items-center">
             <span className="absolute inset-0 rounded-full bg-green-500/30 animate-ring" />
             <span className="absolute inset-0 rounded-full bg-green-500/20 animate-ring [animation-delay:.4s]" />
-            <span className="animate-pop-in grid h-20 w-20 place-items-center rounded-full bg-green-500 text-white shadow-lg shadow-green-500/30">
+            <span className="animate-pop-in grid h-20 w-20 place-items-center rounded-full bg-ok text-fg shadow-lg shadow-green-500/30">
               <CheckCircle2 className="h-11 w-11" strokeWidth={2.5} />
             </span>
           </div>
-          <h1 className="text-2xl font-extrabold text-stone-900 dark:text-white">Order placed! 🎉</h1>
-          <p className="mt-2 text-stone-600 dark:text-stone-300">
-            Order <span className="font-bold text-stone-900 dark:text-white">{placed.order_number}</span> ·{" "}
+          <h1 className="text-2xl font-medium text-fg">Order placed</h1>
+          <p className="mt-2 text-fg">
+            Order <span className="font-medium text-fg">{placed.order_number}</span> ·{" "}
             {formatCurrency(placed.total, currency)}
           </p>
-          <div className="mt-4 rounded-2xl bg-yellow-400/15 px-4 py-3 text-sm font-medium text-stone-700 dark:text-stone-200">
+          <div className="mt-4 rounded-panel bg-accent/10 px-4 py-3 text-sm font-medium text-fg">
             ⏳ Your order will be accepted soon.
             {orderType === "delivery"
               ? " Once a delivery partner accepts it, you'll see the live status on your orders page."
               : " You can track the status anytime on your orders page."}
           </div>
           {placed.otp_code && (
-            <div className="mt-4 rounded-2xl border border-yellow-200 bg-yellow-50 px-4 py-4 text-sm text-yellow-900">
-              <p className="font-semibold">Your 4-digit order OTP</p>
-              <p className="mt-2 text-2xl tracking-[0.5em] font-bold">{placed.otp_code}</p>
+            <div className="mt-4 rounded-panel border border-yellow-200 bg-yellow-50 px-4 py-4 text-sm text-yellow-900">
+              <p className="font-medium">Your 4-digit order OTP</p>
+              <p className="mt-2 text-2xl tracking-[0.5em] font-medium">{placed.otp_code}</p>
               <p className="mt-1 text-xs text-yellow-700">
                 Share this code with the delivery partner or pickup admin when they arrive.
               </p>
@@ -165,7 +165,7 @@ export function CheckoutView({
               <Button className="w-full">Track order</Button>
             </Link>
           </div>
-          <p className="mt-3 text-xs text-stone-500 dark:text-stone-400">
+          <p className="mt-3 text-xs text-fg-2">
             Taking you to your order…
           </p>
         </div>
@@ -175,9 +175,9 @@ export function CheckoutView({
 
   if (items.length === 0) {
     return (
-      <div className="py-24 text-center text-stone-500 dark:text-stone-400">
+      <div className="py-24 text-center text-fg-2">
         Your cart is empty.{" "}
-        <Link href="/" className="font-semibold text-lime-700 hover:underline dark:text-lime-300">
+        <Link href="/" className="font-medium hover:underline text-accent">
           Go shopping
         </Link>
       </div>
@@ -189,8 +189,8 @@ export function CheckoutView({
   if (!isAuthenticated && !userLoading) {
     return (
       <div className="mx-auto max-w-md px-4 py-20 text-center">
-        <h1 className="text-xl font-extrabold text-stone-950 dark:text-white">Sign in to order</h1>
-        <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
+        <h1 className="text-xl font-medium text-fg">Sign in to order</h1>
+        <p className="mt-2 text-sm text-fg-2">
           Orders require an account so we can reach you for delivery.
         </p>
         <div className="mt-6 flex justify-center">
@@ -204,15 +204,15 @@ export function CheckoutView({
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-5">
-      <h1 className="mb-4 text-xl font-extrabold text-stone-950 dark:text-white">Checkout</h1>
+      <h1 className="mb-4 text-xl font-medium text-fg">Checkout</h1>
       <form onSubmit={placeOrder} className="space-y-5">
-        <div className="rounded-lg border border-black/10 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-stone-900">
-          <p className="mb-3 text-sm font-semibold text-stone-700 dark:text-stone-300">
+        <div className="rounded-lg border p-4 shadow-sm border-line bg-surface-2">
+          <p className="mb-3 text-sm font-medium text-fg">
             {isDelivery ? "Delivery details" : "Pickup details"}
           </p>
           {!isDelivery && pickupAddress && (
-            <div className="mb-3 rounded-lg border border-lime-500/60 bg-lime-50 px-3 py-2 text-sm text-stone-700 dark:bg-lime-400/10 dark:text-stone-200">
-              <span className="font-semibold">Collect from:</span> {pickupAddress}
+            <div className="mb-3 rounded-lg border border-lime-500/60 px-3 py-2 text-sm bg-accent/10 text-fg">
+              <span className="font-medium">Collect from:</span> {pickupAddress}
             </div>
           )}
           <div className="space-y-3">
@@ -244,12 +244,12 @@ export function CheckoutView({
                     }
                     className={`w-full rounded-lg border px-3 py-2 text-left text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 ${
                       payWithWallet
-                        ? "border-lime-500 bg-lime-50 text-lime-800 dark:bg-lime-400/10 dark:text-lime-300"
-                        : "border-black/10 text-stone-700 dark:border-white/10 dark:text-stone-200"
+                        ? "border-accent/60 bg-accent/10 text-accent"
+                        : "border-line text-fg"
                     }`}
                   >
                     Pay with wallet
-                    <span className="mt-0.5 block text-xs font-normal text-stone-500 dark:text-stone-400">
+                    <span className="mt-0.5 block text-xs font-normal text-fg-2">
                       Balance {formatCurrency(walletBalance, currency)}
                       {!walletCovers && " — not enough to cover this order"}
                     </span>
@@ -259,17 +259,17 @@ export function CheckoutView({
                 {!payWithWallet &&
                   (isDelivery ? (
                     mustUseUpi ? (
-                      <div className="rounded-lg border border-lime-500 bg-lime-50 px-3 py-2 text-sm font-medium text-lime-800 dark:bg-lime-400/10 dark:text-lime-300">
+                      <div className="rounded-lg border border-accent/60 px-3 py-2 text-sm font-medium bg-accent/10 text-accent">
                         UPI at the door (required)
-                        <span className="mt-0.5 block text-xs font-normal text-lime-700/80 dark:text-lime-300/70">
+                        <span className="mt-0.5 block text-xs font-normal text-lime-300/70">
                           Orders over {formatCurrency(COD_MAX, currency)}{" "}
                           can&apos;t be cash on delivery. Pay the shop QR the partner shows on arrival.
                         </span>
                       </div>
                     ) : (
-                      <div className="rounded-lg border border-black/10 px-3 py-2 text-sm font-medium text-stone-700 dark:border-white/10 dark:text-stone-200">
+                      <div className="rounded-lg border px-3 py-2 text-sm font-medium border-line text-fg">
                         Cash on delivery
-                        <span className="mt-0.5 block text-xs font-normal text-stone-500 dark:text-stone-400">
+                        <span className="mt-0.5 block text-xs font-normal text-fg-2">
                           Prefer UPI? Pay at the door — the delivery partner will show the shop QR.
                         </span>
                       </div>
@@ -283,8 +283,8 @@ export function CheckoutView({
                           onClick={() => setForm((f) => ({ ...f, payment_method: m }))}
                           className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium capitalize ${
                             form.payment_method === m
-                              ? "border-lime-500 bg-lime-50 text-lime-800 dark:bg-lime-400/10 dark:text-lime-300"
-                              : "border-black/10 text-stone-600 dark:border-white/10 dark:text-stone-300"
+                              ? "border-accent/60 bg-accent/10 text-accent"
+                              : "border-line text-fg"
                           }`}
                         >
                           {m === "cash" ? "Cash" : "UPI"}
@@ -301,26 +301,26 @@ export function CheckoutView({
           </div>
         </div>
 
-        <div className="rounded-lg border border-black/10 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-stone-900">
-          <p className="mb-2 text-sm font-semibold text-stone-700 dark:text-stone-300">Order summary</p>
+        <div className="rounded-lg border p-4 shadow-sm border-line bg-surface-2">
+          <p className="mb-2 text-sm font-medium text-fg">Order summary</p>
           {items.map((i) => (
-            <div key={i.id} className="num-row py-0.5 text-sm text-stone-600 dark:text-stone-400">
+            <div key={i.id} className="num-row py-0.5 text-sm text-fg-2">
               <span>
                 {i.name} × {i.quantity}
               </span>
               <span>{formatCurrency(i.price * i.quantity, currency)}</span>
             </div>
           ))}
-          <div className="num-row mt-2 border-t border-black/10 pt-2 text-sm text-stone-600 dark:border-white/10 dark:text-stone-400">
+          <div className="num-row mt-2 border-t pt-2 text-sm border-line text-fg-2">
             <span>Subtotal</span>
             <span>{formatCurrency(subtotal, currency)}</span>
           </div>
           {orderType === "delivery" && (
-            <div className="num-row text-sm text-stone-600 dark:text-stone-400">
+            <div className="num-row text-sm text-fg-2">
               <span>Delivery fee</span>
               {freeDelivery ? (
-                <span className="font-semibold text-lime-600 dark:text-lime-400">
-                  <s className="mr-1.5 font-normal text-stone-400 dark:text-stone-500">
+                <span className="font-medium text-accent">
+                  <s className="mr-1.5 font-normal text-fg-3">
                     {formatCurrency(deliveryFee, currency)}
                   </s>
                   FREE
@@ -330,7 +330,7 @@ export function CheckoutView({
               )}
             </div>
           )}
-          <div className="num-row mt-2 border-t border-black/10 pt-2 text-base font-extrabold text-stone-950 dark:border-white/10 dark:text-white">
+          <div className="num-row mt-2 border-t pt-2 text-base font-medium border-line text-fg">
             <span>Total</span>
             <span>{formatCurrency(total, currency)}</span>
           </div>

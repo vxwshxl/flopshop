@@ -63,14 +63,13 @@ export function ShopStatusHeaderToggle() {
       role="switch"
       aria-checked={open}
       title={open ? "Shop is open. Tap to close" : "Shop is closed. Tap to open"}
-      className="focus-ring flex h-9 items-center gap-2 rounded-control border border-line-2 px-2.5 text-[13px] text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg disabled:opacity-60"
+      className={`focus-ring flex h-9 items-center gap-2 rounded-full border px-3 text-[13px] font-medium transition-colors disabled:opacity-60 ${
+        open ? "border-ok/40 bg-ok/10 text-ok hover:bg-ok/15" : "border-danger/40 bg-danger/10 text-danger hover:bg-danger/15"
+      }`}
     >
-      <span className={`size-2 rounded-full ${open ? "bg-ok" : "bg-danger"}`} aria-hidden />
-      <span className="hidden sm:inline">{open ? "Open" : "Closed"}</span>
-      <span className={`relative h-4 w-7 rounded-full transition-colors ${open ? "bg-ok/80" : "bg-surface-3"}`}>
-        <span
-          className={`absolute top-0.5 size-3 rounded-full bg-white transition-transform duration-200 ${open ? "translate-x-3.5" : "translate-x-0.5"}`}
-        />
+      <span>{open ? "Open" : "Closed"}</span>
+      <span className={`relative h-4 w-7 rounded-full transition-colors ${open ? "bg-ok" : "bg-danger"}`}>
+        <span className={`absolute top-0.5 size-3 rounded-full bg-white transition-transform duration-200 ${open ? "translate-x-3.5" : "translate-x-0.5"}`} />
       </span>
     </button>
   );

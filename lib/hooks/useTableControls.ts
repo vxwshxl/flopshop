@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { usePersistentState } from "./usePersistentState";
 
 export type SortDir = "asc" | "desc";
@@ -38,21 +39,28 @@ export function useTableControls<T>(
   const setFrom = (v: string) => setState((s) => ({ ...s, from: v }));
   const setTo = (v: string) => setState((s) => ({ ...s, to: v }));
 
-  const q = query.trim().toLowerCase();
-  let rows = items.filter((it) => {
-    const matchQ =
-      !q || (opts.searchFields?.(it) ?? []).some((s) => (s ?? "").toLowerCase().includes(q));
-    const day = (opts.dateField?.(it) ?? "").slice(0, 10);
-    const matchFrom = !from || (!!day && day >= from);
-    const matchTo = !to || (!!day && day <= to);
-    return matchQ && matchFrom && matchTo;
-  });
-
-  const cmp = opts.sorters[sortKey];
-  if (cmp) {
-    const m = dir === "asc" ? 1 : -1;
-    rows = [...rows].sort((a, b) => m * cmp(a, b));
-  }
+  // Memoised: the same inputs give the same array, so effects and child
+  // components that depend on the rows don't re-run on every render.
+  const { searchFields, dateField, sorters } = opts;
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    let out = items.filter((it) => {
+      const matchQ = !q || (searchFields?.(it) ?? []).some((s) => (s ?? "").toLowerCase().includes(q));
+      if (!matchQ) return false;
+      if (!from && !to) return true;
+      const day = (dateField?.(it) ?? "").slice(0, 10);
+      return (!from || (!!day && day >= from)) && (!to || (!!day && day <= to));
+    });
+    const cmp = sorters[sortKey];
+    if (cmp) {
+      const m = dir === "asc" ? 1 : -1;
+      out = [...out].sort((a, b) => m * cmp(a, b));
+    }
+    return out;
+    // Accessor functions are recreated by callers each render; the data and the
+    // control values are what decide the result.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, query, from, to, sortKey, dir]);
 
   function toggleSort(key: string, defaultDir: SortDir = "asc") {
     setState((s) =>

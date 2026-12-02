@@ -54,7 +54,7 @@ export function PushBell() {
       setEnabled(true);
       toast.success("Order alerts enabled on this device");
     } catch {
-      toast.error("Could not enable alerts.");
+      toast.error("Could not enable alerts");
     } finally {
       setBusy(false);
     }
@@ -76,7 +76,7 @@ export function PushBell() {
       setEnabled(false);
       toast.success("Order alerts disabled on this device");
     } catch {
-      toast.error("Could not disable alerts.");
+      toast.error("Could not disable alerts");
     } finally {
       setBusy(false);
     }

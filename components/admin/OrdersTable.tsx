@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { FileText, Plus, Printer, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -20,10 +20,12 @@ import { Input, Select } from "@/components/ui/input";
 import { Modal, Sheet } from "@/components/ui/modal";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Page, PageHeader, Amount, Field } from "@/components/admin/kit";
-import { DataTable, Segmented, type Column } from "@/components/admin/DataTable";
+import { DataTable, type Column } from "@/components/admin/DataTable";
 import { ManualOrderForm } from "@/components/admin/ManualOrderForm";
 import { byText, byNum, byDate } from "@/lib/hooks/useTableControls";
-import { usePersistentState } from "@/lib/hooks/usePersistentState";
+import { useUrlParams } from "@/lib/hooks/useUrlParams";
+import { getOrderFormDataAction } from "@/app/admin/orders/form-actions";
+import type { OrdersPage } from "@/lib/server/ordersPage";
 import { formatCurrency, formatDateTime, formatPaymentMethod, paymentMethodLabel } from "@/lib/utils/formatters";
 import { ORDER_STATUSES, STATUS_LABELS, BULK_PAYMENT_LIMIT, adminSettableStatuses, statusLabel } from "@/lib/utils/orderHelpers";
 import type { OrderFormData } from "@/lib/server/orderForm";
@@ -34,7 +36,6 @@ type Row = Order & {
   delivery_person?: Pick<Profile, "id" | "full_name"> | null;
 };
 
-export type OrderWindow = "season" | "90d" | "all";
 
 type PayFilter = "all" | "unsettled" | "unpaid" | "short" | "paid" | "cash" | "upi" | "split" | "credit" | "bank" | "other";
 const PAY_FILTERS: { key: PayFilter; label: string }[] = [
@@ -61,57 +62,44 @@ const balanceOf = (o: Row, pay: PaymentStatus = o.payment_status) =>
   pay === "paid" || o.status === "cancelled" ? 0 : Math.max(Number(o.total_amount) - Number(o.amount_paid ?? 0), 0);
 const isOwing = (o: Row) => balanceOf(o) > 0.005;
 
-const PAY_MATCHERS: Record<Exclude<PayFilter, "all">, (o: Row) => boolean> = {
-  unsettled: isOwing,
-  unpaid: (o) => isOwing(o) && o.payment_status === "pending",
-  short: (o) => isOwing(o) && o.payment_status === "partial",
-  paid: (o) => o.payment_status === "paid",
-  cash: (o) => payMethod(o) === "cash",
-  upi: (o) => payMethod(o) === "upi",
-  split: (o) => payMethod(o) === "split",
-  credit: (o) => payMethod(o) === "credit",
-  bank: (o) => payMethod(o) === "bank transfer",
-  other: (o) => !KNOWN_METHODS.includes(payMethod(o)),
-};
 
 type StatusTab = "all" | OrderStatus;
 
 export function OrdersTable({
-  orders,
-  olderOwing,
+  page,
   deliveryPeople,
   settings,
-  window: windowKey,
-  hasSeason,
-  initial,
-  form,
+  openNew = false,
 }: {
-  orders: Row[];
-  olderOwing: number;
+  page: OrdersPage;
   deliveryPeople: Pick<Profile, "id" | "full_name" | "role">[];
   settings: SettingsMap;
-  window: OrderWindow;
-  hasSeason: boolean;
-  initial: { day: string | null; pay: string | null; q: string | null; openNew: boolean };
-  form: OrderFormData;
+  openNew?: boolean;
 }) {
   const currency = settings.currency_symbol ?? "₹";
   const router = useRouter();
-  const pathname = usePathname();
-  const [status, setStatus] = usePersistentState<StatusTab>("admin:orders:tab", "all");
-  const [payFilter, setPayFilter] = usePersistentState<PayFilter>("admin:orders:pay", "all");
-  // A link like /admin/orders?pay=unsettled sets the filter for this visit.
-  // Runs after the remembered filters are restored (effects run in order), so it wins.
+  const url = useUrlParams();
+  const orders = page.rows;
+  const status = (url.get("status", "all") || "all") as StatusTab;
+  const payFilter = (url.get("pay", "all") || "all") as PayFilter;
+
+  // New-order form data arrives after the list has painted, so opening the
+  // sheet is instant without slowing the first load.
+  const [form, setForm] = useState<OrderFormData | null>(null);
   useEffect(() => {
-    if (initial.pay && PAY_FILTERS.some((f) => f.key === initial.pay)) {
-      setPayFilter(initial.pay as PayFilter);
-      setStatus("all");
-    }
-    if (initial.day || initial.q) setStatus("all");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let alive = true;
+    const t = setTimeout(() => {
+      getOrderFormDataAction().then((d) => {
+        if (alive) setForm(d);
+      });
+    }, 400);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
   }, []);
 
-  const [newOpen, setNewOpen] = useState(initial.openNew);
+  const [newOpen, setNewOpen] = useState(openNew);
   const [pending, startTransition] = useTransition();
   const [overrides, setOverrides] = useState<Record<string, OrderStatus>>({});
   const statusOf = (o: Row) => overrides[o.id] ?? o.status;
@@ -125,18 +113,11 @@ export function OrdersTable({
   const [cancelTarget, setCancelTarget] = useState<Row | null>(null);
   const [cancelReason, setCancelReason] = useState("");
 
-  const counts = useMemo(() => {
-    const c: Record<string, number> = { all: orders.length };
-    ORDER_STATUSES.forEach((s) => (c[s] = orders.filter((o) => o.status === s).length));
-    return c;
-  }, [orders]);
+  // Selection can span pages, so remember every row seen while selecting.
+  const seen = useMemo(() => new Map<string, Row>(), []);
+  for (const o of orders) seen.set(o.id, o);
 
-  const filtered = useMemo(() => {
-    const byStatus = status === "all" ? orders : orders.filter((o) => o.status === status);
-    return payFilter === "all" ? byStatus : byStatus.filter(PAY_MATCHERS[payFilter]);
-  }, [orders, status, payFilter]);
-
-  const selectedRows = useMemo(() => orders.filter((o) => selected.has(o.id)), [orders, selected]);
+  const selectedRows = [...selected].map((id) => seen.get(id)).filter((o): o is Row => !!o);
   const payableIds = selectedRows.filter((o) => payOf(o) !== "paid").map((o) => o.id);
   const selectedOwed = selectedRows.reduce((s, o) => s + balanceOf(o, payOf(o)), 0);
 
@@ -378,46 +359,29 @@ export function OrdersTable({
     },
   ];
 
-  const windowLabel = windowKey === "all" ? "All orders" : windowKey === "season" ? "This season" : "Last 90 days";
-
   return (
     <Page>
       <PageHeader
         title="Orders"
-        meta={`${orders.length}`}
-        description={
-          windowKey === "all"
-            ? "Every order ever placed"
-            : `${windowLabel}${olderOwing ? `, plus ${olderOwing} older order${olderOwing === 1 ? "" : "s"} still owing` : ""}`
-        }
+        meta={`${page.all}`}
+        description="Every order, newest first. Search, filters and pages load from the server, so this stays fast"
         actions={
-          <>
-            <Segmented
-              value={windowKey}
-              onChange={(v) => router.push(`${pathname}?window=${v}`)}
-              options={[
-                ...(hasSeason ? [{ value: "season" as const, label: "Season" }] : []),
-                { value: "90d", label: "90 days" },
-                { value: "all", label: "All" },
-              ]}
-            />
-            <Button onClick={() => setNewOpen(true)}>
-              <Plus /> New order
-            </Button>
-          </>
+          <Button onClick={() => setNewOpen(true)}>
+            <Plus /> New order
+          </Button>
         }
       />
 
       <DataTable
-        rows={filtered}
+        rows={orders}
+        server={{ total: page.total }}
         columns={columns}
         rowKey={(o) => o.id}
         rowHref={(o) => `/admin/orders/${o.id}`}
-        persistKey="admin:orders"
-        initialSort="order"
+        initialSort="date"
         initialDir="desc"
+        pageSize={25}
         fill
-        defaults={{ query: initial.q, from: initial.day, to: initial.day }}
         search={{
           placeholder: "Order, customer, invoice or product",
           fields: (o) => [o.order_number, o.customer_name, o.customer_phone, o.invoice_number, ...(o.order_items?.map((it) => it.product_name) ?? [])],
@@ -430,20 +394,20 @@ export function OrdersTable({
                 <button
                   key={s}
                   type="button"
-                  onClick={() => setStatus(s)}
+                  onClick={() => url.set({ status: s === "all" ? null : s })}
                   className={`focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control px-2.5 text-[13px] transition-colors ${
                     status === s ? "bg-surface-3 text-fg" : "text-fg-2 hover:bg-surface-2 hover:text-fg"
                   }`}
                 >
                   {s === "all" ? "All" : STATUS_LABELS[s]}
-                  <span className="font-mono text-[11px] text-fg-3">{counts[s] ?? 0}</span>
+                  <span className="font-mono text-[11px] text-fg-3">{s === "all" ? page.all : page.counts[s] ?? 0}</span>
                 </button>
               ))}
             </div>
           </div>
         }
         filters={
-          <Select value={payFilter} onChange={(e) => setPayFilter(e.target.value as PayFilter)} className="w-40">
+          <Select value={payFilter} onChange={(e) => url.set({ pay: e.target.value === "all" ? null : e.target.value })} className="w-40">
             {PAY_FILTERS.map(({ key, label }) => (
               <option key={key} value={key}>
                 {label}
@@ -451,10 +415,9 @@ export function OrdersTable({
             ))}
           </Select>
         }
-        summary={(rows) => {
-          const live = rows.filter((o) => o.status !== "cancelled");
-          const revenue = live.reduce((s, o) => s + Number(o.total_amount), 0);
-          const owed = rows.reduce((s, o) => s + balanceOf(o, payOf(o)), 0);
+        summary={() => {
+          const revenue = page.revenue;
+          const owed = page.owed;
           return (
             <>
               <span>
@@ -477,7 +440,7 @@ export function OrdersTable({
                 · <Amount value={selectedOwed} currency={currency} /> to collect
               </span>
             )}
-            <span className="ml-auto flex gap-2">
+            <span className="btn-row sm:ml-auto sm:w-auto sm:min-w-[16rem]">
               <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())} disabled={bulkBusy}>
                 Clear
               </Button>
@@ -490,9 +453,7 @@ export function OrdersTable({
         empty={
           <div className="px-6 py-12 text-center">
             <p className="text-sm text-fg">No orders match</p>
-            <p className="mt-1 text-[13px] text-fg-3">
-              {windowKey !== "all" ? "Older orders are under All, top right" : "Try another filter or clear the search"}
-            </p>
+            <p className="mt-1 text-[13px] text-fg-3">Try another filter or clear the search</p>
           </div>
         }
       />
@@ -503,15 +464,25 @@ export function OrdersTable({
         title="New order"
         description="Stays open after each sale, ready for the next customer"
       >
-        <ManualOrderForm
-          layout="sheet"
-          products={form.products}
-          customers={form.customers}
-          users={form.users}
-          balances={form.balances}
-          dues={form.dues}
-          settings={settings}
-        />
+        {form ? (
+          <ManualOrderForm
+            layout="sheet"
+            products={form.products}
+            customers={form.customers}
+            users={form.users}
+            balances={form.balances}
+            dues={form.dues}
+            settings={settings}
+            onCreated={() => {
+              getOrderFormDataAction().then((d) => d && setForm(d));
+            }}
+          />
+        ) : (
+          <div className="flex flex-col gap-4" aria-busy="true">
+            <div className="h-40 rounded-panel border border-line bg-surface" />
+            <div className="h-56 rounded-panel border border-line bg-surface" />
+          </div>
+        )}
       </Sheet>
 
       <Modal

@@ -49,26 +49,26 @@ export function Navbar({
   }, [menuOpen]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-black/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-line bg-black/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-3">
           {showMobileMenu && !isAdminMode && (
             <button
               onClick={() => document.dispatchEvent(new CustomEvent("toggleSidebar"))}
-              className="text-white md:hidden"
+              className="text-fg md:hidden"
             >
               <Menu className="h-6 w-6" />
             </button>
           )}
-          <Brand shopName={shopName} textClassName="text-white" />
+          <Brand shopName={shopName} textClassName="text-fg" />
           {/* Storefront shows the status badge; admin uses the toggle on the right. */}
           {!isAdminMode && (
             <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${
-                isOpen ? "bg-green-500/15 text-green-400" : "bg-red-500/15 text-red-400"
+              className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                isOpen ? "bg-ok/12 text-ok" : "bg-danger/12 text-danger"
               }`}
             >
-              {isOpen ? "OPEN" : "CLOSED"}
+              {isOpen ? "Open" : "Closed"}
             </span>
           )}
         </div>
@@ -80,12 +80,12 @@ export function Navbar({
           {!isAdminMode && (
             <Link
               href="/cart"
-              className="relative grid h-9 w-9 place-items-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white"
+              className="relative grid h-9 w-9 place-items-center rounded-full text-fg transition-colors hover:bg-surface-2 hover:text-fg"
               aria-label="Cart"
             >
               <ShoppingCart className="h-5 w-5" />
               {count > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-lime-400 px-1 text-[10px] font-extrabold text-black ring-2 ring-black">
+                <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[11px] font-medium text-accent-ink ring-2 ring-black">
                   {count}
                 </span>
               )}
@@ -99,7 +99,7 @@ export function Navbar({
                   e.stopPropagation();
                   setMenuOpen((v) => !v);
                 }}
-                className="grid h-9 w-9 place-items-center overflow-hidden rounded-full ring-2 ring-lime-400/70 transition hover:ring-lime-400"
+                className="grid h-9 w-9 place-items-center overflow-hidden rounded-full ring-2 ring-lime-400/70 transition-colors hover:ring-lime-400"
                 aria-label="Account"
               >
                 <Avatar name={user.name} email={user.email} src={user.avatarUrl} />
@@ -108,15 +108,15 @@ export function Navbar({
               {menuOpen && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="glass-strong absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl"
+                  className="glass-strong absolute right-0 mt-2 w-64 overflow-hidden rounded-panel"
                 >
-                  <div className="flex items-center gap-3 border-b border-white/10 p-4">
-                    <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-lime-400">
+                  <div className="flex items-center gap-3 border-b border-line p-4">
+                    <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-accent">
                       <Avatar name={user.name} email={user.email} src={user.avatarUrl} large />
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate font-bold text-white">Hi, {firstName}</p>
-                      <p className="truncate text-xs text-white/50">{user.email}</p>
+                      <p className="truncate font-medium text-fg">Hi, {firstName}</p>
+                      <p className="truncate text-xs text-fg-2">{user.email}</p>
                     </div>
                   </div>
 
@@ -131,10 +131,10 @@ export function Navbar({
                     )}
                   </div>
 
-                  <div className="border-t border-white/10 p-2">
+                  <div className="border-t border-line p-2">
                     <button
                       onClick={signOut}
-                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-red-400 hover:bg-white/5"
+                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-danger hover:bg-surface-2"
                     >
                       <LogOut className="h-4 w-4" /> Sign out
                     </button>
@@ -145,7 +145,7 @@ export function Navbar({
           ) : (
             <Link
               href="/login"
-              className="rounded-full bg-lime-400 px-4 py-1.5 text-sm font-bold text-black transition hover:bg-lime-300"
+              className="rounded-full bg-accent px-4 py-1.5 text-sm font-medium text-accent-ink transition-colors hover:bg-accent-hover"
             >
               Sign in
             </Link>
@@ -154,7 +154,7 @@ export function Navbar({
           {showMobileMenu && isAdminMode && (
             <button
               onClick={() => document.dispatchEvent(new CustomEvent("toggleSidebar"))}
-              className="ml-1 text-white md:hidden"
+              className="ml-1 text-fg md:hidden"
             >
               <Menu className="h-6 w-6" />
             </button>
@@ -182,7 +182,7 @@ function Avatar({
     return <img src={src} alt={name ?? "avatar"} referrerPolicy="no-referrer" className="h-full w-full object-cover" />;
   }
   return (
-    <span className={`grid h-full w-full place-items-center bg-lime-400 font-bold text-black ${large ? "text-lg" : "text-sm"}`}>
+    <span className={`grid h-full w-full place-items-center bg-accent font-medium text-accent-ink ${large ? "text-lg" : "text-sm"}`}>
       {initial}
     </span>
   );
@@ -192,7 +192,7 @@ function MenuLink({ href, icon, label }: { href: string; icon: React.ReactNode; 
   return (
     <Link
       href={href}
-      className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-white/80 hover:bg-white/10 hover:text-white"
+      className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-fg hover:bg-surface-2 hover:text-fg"
     >
       {icon}
       {label}

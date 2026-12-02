@@ -23,9 +23,9 @@ export default async function MyOrdersPage() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-5">
       <RealtimeRefresh table="orders" channel="my-orders" />
-      <h1 className="mb-4 text-xl font-extrabold text-stone-950 dark:text-white">My Orders</h1>
+      <h1 className="mb-4 text-xl font-medium text-fg">My Orders</h1>
       {list.length === 0 ? (
-        <div className="flex flex-col items-center py-20 text-center text-stone-400">
+        <div className="flex flex-col items-center py-20 text-center text-fg-2">
           <Package className="mb-3 h-12 w-12" />
           No orders yet.
         </div>

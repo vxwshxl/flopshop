@@ -198,7 +198,7 @@ export function NameDirectory<T extends NamedRow>({
           <Field label="Name">
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} autoFocus />
           </Field>
-          <div className="flex justify-end gap-2">
+          <div className="btn-row">
             <Button type="button" variant="ghost" onClick={() => setEditing(null)}>
               Cancel
             </Button>

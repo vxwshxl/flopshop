@@ -15,11 +15,11 @@ function WhatsAppIcon({ className }: { className?: string }) {
 export function Footer() {
   const year = new Date().getFullYear();
   return (
-    <footer className="mt-10 border-t border-white/10 bg-black">
+    <footer className="mt-10 border-t border-line bg-surface-2">
       <div className="mx-auto max-w-6xl px-4 pt-14 sm:px-6">
         {/* utility row — horizontal on every screen: © left · WhatsApp · Privacy right */}
         <div className="relative flex flex-row items-center justify-between">
-          <p className="z-10 text-xs text-white/40">© {year} FlopShop.</p>
+          <p className="z-10 text-xs text-fg-3">© {year} FlopShop.</p>
 
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <a
@@ -27,7 +27,7 @@ export function Footer() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Chat on WhatsApp"
-              className="pointer-events-auto grid h-11 w-11 cursor-pointer place-items-center rounded-full bg-white/5 text-white transition hover:bg-lime-400 hover:text-black"
+              className="pointer-events-auto grid h-11 w-11 cursor-pointer place-items-center rounded-full bg-surface-2 text-fg transition-colors hover:bg-surface-3 hover:text-black"
             >
               <WhatsAppIcon className="h-5 w-5" />
             </a>
@@ -35,7 +35,7 @@ export function Footer() {
 
           <Link
             href="/privacy"
-            className="z-10 cursor-pointer text-xs text-white/40 transition hover:text-white"
+            className="z-10 cursor-pointer text-xs text-fg-3 transition-colors hover:text-fg"
           >
             Privacy Policy
           </Link>
@@ -52,7 +52,7 @@ export function Footer() {
               alt="FlopShop"
               width={96}
               height={96}
-              className="h-24 w-24 select-none rounded-2xl ring-1 ring-white/10"
+              className="h-24 w-24 select-none rounded-panel ring-1 ring-white/10"
             />
           </div>
 
@@ -72,7 +72,7 @@ export function Footer() {
               y="192"
               textLength="1000"
               lengthAdjust="spacingAndGlyphs"
-              fontFamily="var(--font-geist-sans), system-ui, sans-serif"
+              fontFamily="var(--font-figtree), system-ui, sans-serif"
               fontWeight="900"
               fontSize="232"
             >

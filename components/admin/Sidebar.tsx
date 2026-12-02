@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   LayoutDashboard,
   ShoppingBag,
@@ -26,6 +26,7 @@ import {
   Menu,
   X,
   ExternalLink,
+  User as UserIcon,
 } from "lucide-react";
 import { PushBell } from "@/components/PushBell";
 import { ShopStatusHeaderToggle } from "@/components/admin/ShopStatusHeaderToggle";
@@ -106,27 +107,26 @@ function NavRow({ item, active }: { item: NavItem; active: boolean }) {
   return (
     <span
       className={cn(
-        "relative flex h-8 items-center gap-2.5 rounded-control px-2.5 text-[13.5px] transition-colors",
-        on ? "bg-surface-2 text-fg" : "text-fg-2 hover:bg-surface-2/60 hover:text-fg"
+        "flex h-9 items-center gap-3 rounded-control px-3 text-sm transition-colors",
+        on ? "bg-accent font-medium text-accent-ink" : "text-fg-2 hover:bg-surface-2 hover:text-fg",
+        pending && !active && "opacity-80"
       )}
     >
-      {on && <span aria-hidden className="absolute -left-3 top-1.5 bottom-1.5 w-[3px] rounded-r bg-accent" />}
-      <Icon className={cn("size-4 shrink-0", on ? "text-fg" : "text-fg-3")} strokeWidth={1.75} />
+      <Icon className="size-4 shrink-0" strokeWidth={on ? 2 : 1.75} />
       <span className="truncate">{item.label}</span>
-      {pending && !active && <span aria-hidden className="ml-auto size-1.5 rounded-full bg-fg-3" />}
     </span>
   );
 }
 
-function Brand({ shopName }: { shopName: string }) {
+function Brand() {
   return (
     <Link href="/admin" className="focus-ring flex min-w-0 items-center gap-2.5 rounded-control">
-      <span className="relative size-8 shrink-0 overflow-hidden rounded-[9px] ring-1 ring-white/10">
-        <Image src="/FlopShop.webp" alt="" fill sizes="32px" className="object-cover" priority />
+      <span className="relative size-9 shrink-0 overflow-hidden rounded-[10px] ring-1 ring-white/10">
+        <Image src="/FlopShop.webp" alt="" fill sizes="36px" className="object-cover" priority />
       </span>
-      <span className="min-w-0">
-        <span className="block truncate text-[15px] font-medium leading-tight text-fg">{shopName}</span>
-        <span className="block text-xs leading-tight text-fg-3">Admin</span>
+      <span className="truncate text-lg font-semibold">
+        <span className="text-accent">Flop</span>
+        <span className="text-fg">Shop</span>
       </span>
     </Link>
   );
@@ -135,10 +135,10 @@ function Brand({ shopName }: { shopName: string }) {
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const activeHref = useActiveHref();
   return (
-    <nav className="flex flex-col gap-5 px-3 py-4">
+    <nav className="flex flex-col gap-4 px-3 py-4">
       {sections.map((section, i) => (
         <div key={section.title ?? `s${i}`} className="flex flex-col gap-0.5">
-          {section.title && <p className="mb-1.5 px-2.5 text-xs text-fg-3">{section.title}</p>}
+          {section.title && <p className="mb-1 px-3 text-xs text-fg-3">{section.title}</p>}
           {section.items.map((item) => (
             <Link key={item.href} href={item.href} onClick={onNavigate} className="focus-ring block rounded-control">
               <NavRow item={item} active={item.href === activeHref} />
@@ -152,7 +152,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
 
 function FooterLinks() {
   const row =
-    "focus-ring flex h-8 w-full items-center gap-2.5 rounded-control px-2.5 text-[13.5px] text-fg-2 transition-colors hover:bg-surface-2/60 hover:text-fg";
+    "focus-ring flex h-9 w-full items-center gap-3 rounded-control px-3 text-sm text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg";
   return (
     <div className="flex flex-col gap-0.5 border-t border-line p-3">
       <Link href="/" className={row}>
@@ -173,11 +173,11 @@ export interface AdminUser {
   avatarUrl: string | null;
 }
 
-function Avatar({ user, size = 28 }: { user: AdminUser | null; size?: number }) {
+function Avatar({ user, size = 36 }: { user: AdminUser | null; size?: number }) {
   const initial = (user?.name?.[0] || user?.email?.[0] || "A").toUpperCase();
   return (
     <span
-      className="grid shrink-0 place-items-center overflow-hidden rounded-full bg-surface-3 text-xs font-medium text-fg ring-1 ring-white/10"
+      className="grid shrink-0 place-items-center overflow-hidden rounded-full bg-accent text-sm font-semibold text-accent-ink ring-2 ring-accent/70"
       style={{ width: size, height: size }}
     >
       {user?.avatarUrl ? (
@@ -190,13 +190,66 @@ function Avatar({ user, size = 28 }: { user: AdminUser | null; size?: number }) 
   );
 }
 
+function AccountMenu({ user }: { user: AdminUser | null }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  const item = "flex h-9 items-center gap-3 rounded-control px-3 text-sm text-fg-2 transition-colors hover:bg-surface-3 hover:text-fg";
+  return (
+    <div ref={ref} className="relative">
+      <button onClick={() => setOpen((v) => !v)} aria-label="Account" aria-expanded={open} className="focus-ring grid rounded-full">
+        <Avatar user={user} />
+      </button>
+      {open && (
+        <div className="layer-in absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-panel border border-line-2 bg-surface shadow-[0_16px_40px_-12px_rgba(0,0,0,0.8)]">
+          <div className="flex items-center gap-3 border-b border-line p-4">
+            <Avatar user={user} size={40} />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-fg">{user?.name ?? "Admin"}</p>
+              <p className="truncate text-xs text-fg-3">{user?.email}</p>
+            </div>
+          </div>
+          <div className="flex flex-col gap-0.5 p-2">
+            <Link href="/orders" onClick={() => setOpen(false)} className={item}>
+              <Package className="size-4" /> My orders
+            </Link>
+            <Link href="/profile" onClick={() => setOpen(false)} className={item}>
+              <UserIcon className="size-4" /> Profile
+            </Link>
+            <Link href="/delivery" onClick={() => setOpen(false)} className={item}>
+              <Truck className="size-4" /> Delivery panel
+            </Link>
+            <Link href="/" onClick={() => setOpen(false)} className={item}>
+              <ExternalLink className="size-4" /> View store
+            </Link>
+          </div>
+          <form action="/auth/signout" method="post" className="border-t border-line p-2">
+            <button className={cn(item, "w-full text-danger hover:text-danger")}>
+              <LogOut className="size-4" /> Sign out
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * The console chrome: a fixed sidebar on desktop, a top bar with a drawer on
- * phones. Shop open/closed and push notifications live in the top bar on every
- * size, since they are the two things checked most often.
+ * The console chrome, laid out like the original FlopShop admin: a full-width
+ * header (brand, alerts, open/closed, account) over a fixed sidebar. On
+ * phones the sidebar becomes a drawer opened from the header.
  */
 export function AdminShell({
-  shopName = "FlopShop",
   user,
   children,
 }: {
@@ -207,7 +260,6 @@ export function AdminShell({
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
 
-  // Close the drawer whenever the route changes.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setOpen(false);
@@ -226,11 +278,26 @@ export function AdminShell({
 
   return (
     <div className="min-h-dvh bg-canvas text-fg">
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-canvas lg:flex">
-        <div className="flex h-14 shrink-0 items-center px-5">
-          <Brand shopName={shopName} />
+      <header className="sticky top-0 z-40 h-16 border-b border-line bg-canvas/90 backdrop-blur-md">
+        <div className="flex h-full items-center gap-3 px-4 sm:px-6">
+          <Brand />
+          <div className="ml-auto flex items-center gap-2">
+            <PushBell />
+            <ShopStatusHeaderToggle />
+            <AccountMenu user={user} />
+            <button
+              onClick={() => setOpen(true)}
+              aria-label="Open menu"
+              className="focus-ring grid size-10 place-items-center rounded-control text-fg hover:bg-surface-2 lg:hidden"
+            >
+              <Menu className="size-5" />
+            </button>
+          </div>
         </div>
+      </header>
+
+      {/* Desktop sidebar, under the header */}
+      <aside className="fixed bottom-0 left-0 top-16 z-30 hidden w-60 flex-col border-r border-line bg-canvas lg:flex">
         <div className="min-h-0 flex-1 overflow-y-auto">
           <NavList />
         </div>
@@ -241,15 +308,15 @@ export function AdminShell({
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="fade-in absolute inset-0 bg-black/70" onClick={() => setOpen(false)} />
-          <aside className="layer-in absolute inset-y-0 left-0 flex w-[17rem] max-w-[85vw] flex-col border-r border-line-2 bg-canvas">
-            <div className="flex h-14 shrink-0 items-center justify-between pl-5 pr-3">
-              <Brand shopName={shopName} />
+          <aside className="layer-in absolute inset-y-0 right-0 flex w-[17rem] max-w-[85vw] flex-col border-l border-line-2 bg-canvas">
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-line pl-4 pr-2">
+              <Brand />
               <button
                 onClick={() => setOpen(false)}
                 aria-label="Close menu"
-                className="focus-ring grid size-9 place-items-center rounded-control text-fg-2 hover:bg-surface-2 hover:text-fg"
+                className="focus-ring grid size-10 place-items-center rounded-control text-fg-2 hover:bg-surface-2 hover:text-fg"
               >
-                <X className="size-4" />
+                <X className="size-5" />
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
@@ -261,25 +328,6 @@ export function AdminShell({
       )}
 
       <div className="lg:pl-60">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-canvas/90 px-3 backdrop-blur-md sm:px-6 lg:px-8">
-          <button
-            onClick={() => setOpen(true)}
-            aria-label="Open menu"
-            className="focus-ring grid size-9 place-items-center rounded-control text-fg-2 hover:bg-surface-2 hover:text-fg lg:hidden"
-          >
-            <Menu className="size-5" />
-          </button>
-          <div className="min-w-0 lg:hidden">
-            <Brand shopName={shopName} />
-          </div>
-          <div className="ml-auto flex items-center gap-2">
-            <ShopStatusHeaderToggle />
-            <PushBell />
-            <Link href="/profile" aria-label="Your profile" className="focus-ring ml-1 rounded-full">
-              <Avatar user={user} />
-            </Link>
-          </div>
-        </header>
         <main className="mx-auto w-full max-w-[1440px] px-3 pb-16 pt-5 sm:px-6 sm:pt-7 lg:px-8">{children}</main>
       </div>
     </div>

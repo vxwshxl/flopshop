@@ -63,11 +63,11 @@ export default async function AdminOrderDetail({
     <Page>
       <PageHeader
         back={back}
-        title={<span className="font-mono">{order.order_number}</span>}
+        title={order.order_number}
+        meta={<OrderStatusBadge status={order.status} type={order.order_type} />}
         description={`${order.customer_name} · ${formatDateTime(order.created_at)} · ${order.is_manual ? "walk-in" : "online"} ${order.order_type}`}
         actions={
           <>
-            <OrderStatusBadge status={order.status} type={order.order_type} />
             <PrintButton label="Print invoice" />
             <DeleteOrderButton orderId={order.id} orderNumber={order.order_number} />
           </>

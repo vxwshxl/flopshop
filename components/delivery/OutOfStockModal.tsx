@@ -66,7 +66,7 @@ export function OutOfStockModal({
 
   return (
     <Modal open onClose={onClose} title="Something out of stock?">
-      <p className="mb-4 text-sm text-stone-400">
+      <p className="mb-4 text-sm text-fg-2">
         Set what you can actually deliver. Drop a line to zero if it isn&apos;t available at all —
         {order.customer_name} gets a notification and the total is corrected.
       </p>
@@ -78,14 +78,14 @@ export function OutOfStockModal({
             <div
               key={it.id}
               className={`flex items-center gap-3 rounded-lg border p-3 transition ${
-                n === 0 ? "border-red-500/30 bg-red-500/5" : "border-white/10"
+                n === 0 ? "border-danger/30 bg-red-500/5" : "border-line"
               }`}
             >
               <div className="min-w-0 flex-1">
                 <p className={`truncate text-sm font-medium ${n === 0 ? "text-stone-500 line-through" : "text-white"}`}>
                   {it.product_name}
                 </p>
-                <p className="text-xs text-stone-500">
+                <p className="text-xs text-fg-3">
                   {formatCurrency(it.unit_price, currency)} each · ordered {it.quantity}
                 </p>
               </div>
@@ -95,17 +95,17 @@ export function OutOfStockModal({
                   onClick={() => set(it.id, n - 1, it.quantity)}
                   disabled={pending || n === 0}
                   aria-label={`One less ${it.product_name}`}
-                  className="grid h-8 w-8 place-items-center rounded-full border border-white/15 text-white transition hover:bg-white/10 disabled:opacity-30"
+                  className="grid h-8 w-8 place-items-center rounded-full border border-line-2 text-fg transition-colors hover:bg-surface-2 disabled:opacity-30"
                 >
                   <Minus className="h-4 w-4" />
                 </button>
-                <span className="w-7 text-center text-sm font-bold text-white">{n}</span>
+                <span className="w-7 text-center text-sm font-medium text-fg">{n}</span>
                 <button
                   type="button"
                   onClick={() => set(it.id, n + 1, it.quantity)}
                   disabled={pending || n >= it.quantity}
                   aria-label={`One more ${it.product_name}`}
-                  className="grid h-8 w-8 place-items-center rounded-full border border-white/15 text-white transition hover:bg-white/10 disabled:opacity-30"
+                  className="grid h-8 w-8 place-items-center rounded-full border border-line-2 text-fg transition-colors hover:bg-surface-2 disabled:opacity-30"
                 >
                   <Plus className="h-4 w-4" />
                 </button>
@@ -115,12 +115,12 @@ export function OutOfStockModal({
         })}
       </div>
 
-      <div className="mt-4 flex items-center justify-between rounded-lg bg-white/5 px-3 py-2.5 text-sm">
-        <span className="text-stone-400">New total</span>
-        <span className="font-bold text-white">
+      <div className="mt-4 flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2.5 text-sm">
+        <span className="text-fg-2">New total</span>
+        <span className="font-medium text-fg">
           {formatCurrency(newTotal, currency)}
           {changed && (
-            <span className="ml-2 text-xs font-medium text-stone-500 line-through">
+            <span className="ml-2 text-xs font-medium text-fg-3 line-through">
               {formatCurrency(order.total_amount, currency)}
             </span>
           )}
@@ -128,12 +128,12 @@ export function OutOfStockModal({
       </div>
 
       {empty && (
-        <p className="mt-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300">
+        <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-xs font-medium text-danger">
           Nothing left on the order — cancel it instead of emptying it.
         </p>
       )}
 
-      <div className="mt-6 grid grid-cols-2 gap-2.5">
+      <div className="mt-6 btn-row">
         <Button variant="outline" className="w-full" onClick={onClose} disabled={pending}>
           Cancel
         </Button>

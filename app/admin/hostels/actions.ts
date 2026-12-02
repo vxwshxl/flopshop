@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/server/auth";
-import type { Hostel, Role } from "@/lib/types";
+import type { Hostel } from "@/lib/types";
 
 
 export async function createHostelAction(name: string) {

@@ -42,10 +42,10 @@ export default async function HomePage() {
       <RealtimeRefresh table="settings" channel="store:settings" />
       <ShopClosedBanner />
       <div className="mx-auto max-w-5xl px-4 pt-5">
-        <h1 className="text-xl font-extrabold text-stone-950 dark:text-white">{settings.shop_tagline}</h1>
-        <p className="text-sm text-stone-600 dark:text-stone-400">Pickup free • Delivery to your room +{settings.currency_symbol}{settings.delivery_fee}</p>
+        <h1 className="text-xl font-medium text-fg">{settings.shop_tagline}</h1>
+        <p className="text-sm text-fg-2">Pickup free • Delivery to your room +{settings.currency_symbol}{settings.delivery_fee}</p>
         {promo.live && (
-          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-lime-500/40 bg-lime-50 px-3 py-1 text-xs font-semibold text-lime-800 dark:bg-lime-400/10 dark:text-lime-300">
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-accent/30 px-3 py-1 text-xs font-medium bg-accent/10 text-accent">
             🚴 Free delivery on orders over {settings.currency_symbol}{promo.min}
           </p>
         )}

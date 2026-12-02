@@ -108,7 +108,7 @@ export function ShareholdersManager({
     if (!res.ok) return toast.error(res.error);
     setRows((prev) => prev.filter((r) => r.id !== deleteTarget.id));
     setDeleteTarget(null);
-    toast.success("Shareholder removed.");
+    toast.success("Shareholder removed");
     router.refresh();
   }
 
@@ -237,7 +237,7 @@ export function ShareholdersManager({
             />
             Active (included in the split)
           </label>
-          <div className="flex justify-end gap-2">
+          <div className="btn-row">
             <Button
               type="button"
               variant="outline"

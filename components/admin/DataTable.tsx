@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, Search, X } from "lucide-react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Pagination, usePagination } from "@/components/ui/pagination";
 import { useTableControls, type SortDir } from "@/lib/hooks/useTableControls";
+import { useUrlParams } from "@/lib/hooks/useUrlParams";
 import { cn } from "@/lib/utils/cn";
 
 /**
@@ -78,6 +79,12 @@ export interface DataTableProps<T> {
   bare?: boolean;
   /** Starting search/date values (e.g. from the URL); override what was remembered. */
   defaults?: { query?: string | null; from?: string | null; to?: string | null };
+  /**
+   * Server mode: `rows` is already one filtered, sorted page. Search, dates,
+   * sorting and paging write to the URL (q, from, to, sort, dir, page, per)
+   * and the page re-renders on the server with the next slice.
+   */
+  server?: { total: number };
 }
 
 const alignClass = { left: "text-left", right: "text-right", center: "text-center" } as const;
@@ -107,7 +114,9 @@ export function DataTable<T>({
   header,
   bare = false,
   defaults,
+  server,
 }: DataTableProps<T>) {
+  const url = useUrlParams();
   const router = useRouter();
   const sorters = React.useMemo(() => {
     const s: Record<string, (a: T, b: T) => number> = {};
@@ -134,13 +143,65 @@ export function DataTable<T>({
 
   const tableCols = columns.filter((c) => c.desktop !== false);
   const paged = pageSize > 0;
-  const pag = usePagination(ctl.rows, pageSize || 1000000, persistKey ? `${persistKey}:pg` : undefined);
-  const visible = paged ? pag.pageItems : ctl.rows;
+  const localPag = usePagination(ctl.rows, pageSize || 1000000, persistKey ? `${persistKey}:pg` : undefined);
 
+  // ── Server mode: the URL is the state ───────────────────────────────────
+  const sPer = Number(url.get("per", String(pageSize || 25))) || 25;
+  const sPage = Math.max(1, Number(url.get("page", "1")) || 1);
+  const [typed, setTyped] = React.useState(url.get("q"));
+  const urlQ = url.get("q");
+  const [syncedQ, setSyncedQ] = React.useState(urlQ);
+  if (server && urlQ !== syncedQ) {
+    setSyncedQ(urlQ);
+    setTyped(urlQ);
+  }
   React.useEffect(() => {
-    onVisibleRows?.(ctl.rows);
+    if (!server || typed === urlQ) return;
+    const t = setTimeout(() => url.set({ q: typed }), 300);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ctl.rows]);
+  }, [typed, server]);
+
+  const view = server
+    ? {
+        query: typed,
+        setQuery: setTyped,
+        from: url.get("from"),
+        to: url.get("to"),
+        setFrom: (v: string) => url.set({ from: v }),
+        setTo: (v: string) => url.set({ to: v }),
+        hasDateFilter: !!(url.get("from") || url.get("to")),
+        clearDates: () => url.set({ from: null, to: null }),
+        sortKey: url.get("sort", initialSort ?? Object.keys(sorters)[0] ?? ""),
+        dir: (url.get("dir", initialDir) as SortDir) ?? initialDir,
+        toggleSort: (key: string, defaultDir: SortDir = "asc") => {
+          const curKey = url.get("sort", initialSort ?? "");
+          const curDir = url.get("dir", initialDir);
+          url.set(curKey === key ? { sort: key, dir: curDir === "asc" ? "desc" : "asc" } : { sort: key, dir: defaultDir });
+        },
+      }
+    : ctl;
+  const pag = server
+    ? {
+        page: sPage,
+        perPage: sPer,
+        total: server.total,
+        totalPages: Math.max(1, Math.ceil(server.total / sPer)),
+        setPage: (p: number) => url.set({ page: p }),
+        setPerPage: (n: number) => url.set({ per: n }),
+        pageItems: rows,
+      }
+    : localPag;
+  const visible = server ? rows : paged ? localPag.pageItems : ctl.rows;
+
+  // Report what's visible. Guarded by identity so a parent that stores the
+  // rows in state can never start a render loop.
+  const lastReported = React.useRef<T[] | null>(null);
+  React.useEffect(() => {
+    if (!onVisibleRows || lastReported.current === ctl.rows) return;
+    lastReported.current = ctl.rows;
+    onVisibleRows(ctl.rows);
+  }, [ctl.rows, onVisibleRows]);
 
   // ── Selection ───────────────────────────────────────────────────────────
   const anchor = React.useRef<number | null>(null);
@@ -195,8 +256,8 @@ export function DataTable<T>({
         <div className="flex flex-col gap-2.5 p-3 sm:p-4 lg:flex-row lg:flex-wrap lg:items-center">
           {search && (
             <SearchBox
-              value={ctl.query}
-              onChange={ctl.setQuery}
+              value={view.query}
+              onChange={view.setQuery}
               placeholder={search.placeholder ?? "Search"}
               className="lg:w-72 xl:w-80"
             />
@@ -204,16 +265,16 @@ export function DataTable<T>({
           {filters && <div className="flex min-w-0 flex-wrap items-center gap-2">{filters}</div>}
           {dateField && (
             <DateRange
-              from={ctl.from}
-              to={ctl.to}
-              onFrom={ctl.setFrom}
-              onTo={ctl.setTo}
-              onClear={ctl.hasDateFilter ? ctl.clearDates : undefined}
+              from={view.from}
+              to={view.to}
+              onFrom={view.setFrom}
+              onTo={view.setTo}
+              onClear={view.hasDateFilter ? view.clearDates : undefined}
             />
           )}
           {summary && (
             <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-fg-3 lg:ml-auto">
-              {summary(ctl.rows)}
+              {summary(server ? rows : ctl.rows)}
             </div>
           )}
         </div>
@@ -227,8 +288,10 @@ export function DataTable<T>({
 
       {/* ── Desktop table ─────────────────────────────────────────────── */}
       <div
+        aria-busy={url.pending}
         className={cn(
-          "hidden min-w-0 md:block",
+          "hidden min-w-0 transition-opacity md:block",
+          url.pending && "opacity-60",
           hasToolbar ? "border-t border-line" : "",
           fill ? "max-h-[calc(100dvh-15rem)] overflow-auto" : "overflow-x-auto"
         )}
@@ -261,15 +324,15 @@ export function DataTable<T>({
                   {c.sort ? (
                     <button
                       type="button"
-                      onClick={() => ctl.toggleSort(c.key, c.defaultDir ?? "asc")}
+                      onClick={() => view.toggleSort(c.key, c.defaultDir ?? "asc")}
                       className={cn(
                         "focus-ring -mx-1 inline-flex items-center gap-1 rounded px-1 transition-colors hover:text-fg",
-                        ctl.sortKey === c.key && "text-fg"
+                        view.sortKey === c.key && "text-fg"
                       )}
                     >
                       {c.header}
-                      {ctl.sortKey === c.key ? (
-                        ctl.dir === "asc" ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />
+                      {view.sortKey === c.key ? (
+                        view.dir === "asc" ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />
                       ) : null}
                     </button>
                   ) : (
@@ -330,7 +393,7 @@ export function DataTable<T>({
       </div>
 
       {/* ── Phone cards ───────────────────────────────────────────────── */}
-      <ul className={cn("flex flex-col md:hidden", hasToolbar && "border-t border-line")}>
+      <ul className={cn("flex flex-col transition-opacity md:hidden", hasToolbar && "border-t border-line", url.pending && "opacity-60")}>
         {visible.length === 0 && <li>{empty ?? <DefaultEmpty filtered={rows.length > 0} />}</li>}
         {visible.map((row, i) => {
           const id = rowKey(row);
@@ -400,7 +463,7 @@ export function DataTable<T>({
         })}
       </ul>
 
-      {paged && pag.total > 20 && (
+      {(server ? pag.total > Math.min(sPer, 20) : paged && pag.total > 20) && (
         <div className="border-t border-line px-3 py-2.5 sm:px-4">
           <Pagination
             className="mt-0"

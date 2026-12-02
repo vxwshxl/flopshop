@@ -44,7 +44,7 @@ export function MethodTransfers({
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (total <= 0) return toast.error("Enter a source amount greater than 0.");
+    if (total <= 0) return toast.error("Enter a source amount greater than 0");
 
     const legs: { method: IncomeMethod; delta: number }[] = [];
     for (const r of sources) {
@@ -57,7 +57,7 @@ export function MethodTransfers({
     const res = await createMethodTransferAction({ date, note, legs });
     setBusy(false);
     if (!res.ok) return toast.error(res.error);
-    toast.success("Transfer recorded.");
+    toast.success("Transfer recorded");
     setOpen(false);
     reset();
     router.refresh();
@@ -70,7 +70,7 @@ export function MethodTransfers({
     setDeleting(false);
     if (!res.ok) return toast.error(res.error);
     setDeleteTarget(null);
-    toast.success("Transfer removed.");
+    toast.success("Transfer removed");
     router.refresh();
   }
 
@@ -202,7 +202,7 @@ export function MethodTransfers({
             <Input id="mt-note" value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
 
-          <div className="flex justify-end gap-2">
+          <div className="btn-row">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>

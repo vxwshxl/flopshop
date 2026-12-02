@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Upload, Search, Sparkles } from "lucide-react";
+import { Upload, Search, Package } from "lucide-react";
 import toast from "react-hot-toast";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -254,7 +254,7 @@ export function ProductForm({
               />
             </div>
             <Button type="button" variant="dark" loading={offLoading} onClick={() => searchOff()}>
-              <Sparkles className="h-4 w-4" /> Search
+              <Search className="h-4 w-4" /> Search
             </Button>
           </div>
 
@@ -364,7 +364,7 @@ export function ProductForm({
               <ImageAdjuster src={preview} value={imgPos} onChange={setImgPos} />
             ) : (
               <div className="flex aspect-[4/5] w-full items-center justify-center rounded-card border border-line-2 bg-surface-2 text-4xl">
-                📦
+                <Package className="size-8 text-fg-3" />
               </div>
             )}
             <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line-2 px-3 py-2 text-sm text-fg hover:bg-surface-2">

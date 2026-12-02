@@ -89,7 +89,7 @@ export function EditOrderItemsModal({
   const total = rows.reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.unit_price) || 0), 0);
 
   async function save() {
-    if (rows.length === 0) return toast.error("Add at least one item.");
+    if (rows.length === 0) return toast.error("Add at least one item");
     setSaving(true);
     const res = await updateOrderItemsAction(
       order.id,
@@ -154,7 +154,7 @@ export function EditOrderItemsModal({
           New items total: <span className="font-medium text-fg">{formatCurrency(total, currency)}</span>
           <span className="text-fg-3"> (delivery fee unchanged)</span>
         </p>
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="btn-row">
           <Button variant="outline" className="w-full" onClick={onClose} disabled={saving}>Cancel</Button>
           <Button className="w-full" onClick={save} disabled={saving}>Save changes</Button>
         </div>

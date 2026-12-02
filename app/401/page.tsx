@@ -14,7 +14,7 @@ export default function UnauthorizedPage() {
       action={
         <Link
           href="/login"
-          className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-white/90"
+          className="rounded-card bg-white px-5 py-2.5 text-sm font-medium text-black transition-colors hover:bg-white/90"
         >
           Sign in
         </Link>

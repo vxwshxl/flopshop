@@ -241,7 +241,7 @@ export function CategoriesManager({
             />
             Show in the store
           </label>
-          <div className="flex justify-end gap-2">
+          <div className="btn-row">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>

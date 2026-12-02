@@ -79,19 +79,19 @@ export function CantDeliverModal({
     <Modal open onClose={onClose} title="Can't deliver this order?">
       {!mode ? (
         <div className="space-y-3">
-          <p className="text-sm text-stone-400">
+          <p className="text-sm text-fg-2">
             {order.order_number} · {order.customer_name}
           </p>
 
           <button
             type="button"
             onClick={() => setMode("release")}
-            className="flex w-full items-start gap-3 rounded-xl border border-white/10 p-3.5 text-left transition hover:border-lime-400/40 hover:bg-white/5"
+            className="flex w-full items-start gap-3 rounded-card border border-line p-3.5 text-left transition-colors hover:border-lime-400/40 hover:bg-surface-2"
           >
-            <Undo2 className="mt-0.5 h-5 w-5 shrink-0 text-lime-400" />
+            <Undo2 className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
             <span className="min-w-0">
-              <span className="block font-semibold text-white">Give it back</span>
-              <span className="block text-sm text-stone-400">
+              <span className="block font-medium text-fg">Give it back</span>
+              <span className="block text-sm text-fg-2">
                 You can&apos;t take it — the order stays alive and goes back to the pool for
                 another partner to claim.
               </span>
@@ -101,20 +101,20 @@ export function CantDeliverModal({
           <button
             type="button"
             onClick={() => setMode("cancel")}
-            className="flex w-full items-start gap-3 rounded-xl border border-white/10 p-3.5 text-left transition hover:border-red-500/40 hover:bg-red-500/5"
+            className="flex w-full items-start gap-3 rounded-card border border-line p-3.5 text-left transition-colors hover:border-red-500/40 hover:bg-red-500/5"
           >
-            <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-400" />
+            <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
             <span className="min-w-0">
-              <span className="block font-semibold text-white">Cancel the order</span>
-              <span className="block text-sm text-stone-400">
+              <span className="block font-medium text-fg">Cancel the order</span>
+              <span className="block text-sm text-fg-2">
                 Nothing on it can be delivered at all. {order.customer_name} is notified, stock
                 goes back and anything paid is refunded.
               </span>
             </span>
           </button>
 
-          <p className="rounded-lg bg-white/5 px-3 py-2 text-xs text-stone-500">
-            Only some items missing? Close this and use <strong className="text-stone-400">Out of
+          <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-fg-3">
+            Only some items missing? Close this and use <strong className="text-fg-2">Out of
             stock</strong> instead — it keeps the rest of the order.
           </p>
 
@@ -124,7 +124,7 @@ export function CantDeliverModal({
         </div>
       ) : (
         <div className="space-y-4">
-          <p className="text-sm text-stone-400">
+          <p className="text-sm text-fg-2">
             {mode === "release"
               ? "Tell the shop why you're handing it back (optional)."
               : `Why is ${order.customer_name}'s order being cancelled? They'll see this.`}
@@ -138,8 +138,8 @@ export function CantDeliverModal({
                 onClick={() => setReason(r)}
                 className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
                   reason === r
-                    ? "border-lime-400 bg-lime-400/15 text-lime-300"
-                    : "border-white/15 text-stone-400 hover:bg-white/5"
+                    ? "border-accent/60 bg-accent/10 text-accent"
+                    : "border-line-2 text-fg-2 hover:bg-surface-2"
                 }`}
               >
                 {r}
@@ -155,12 +155,12 @@ export function CantDeliverModal({
           />
 
           {mode === "cancel" && (
-            <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300">
+            <p className="rounded-lg bg-danger/10 px-3 py-2 text-xs font-medium text-danger">
               This ends the order for good. It can&apos;t be undone from here.
             </p>
           )}
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="btn-row">
             <Button
               variant="outline"
               className="w-full"

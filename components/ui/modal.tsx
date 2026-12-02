@@ -87,7 +87,9 @@ export function Modal({ open, onClose, title, description, children, footer, cla
         )}
         <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
         {footer && (
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>
+          <div className="border-t border-line px-5 py-3">
+            <div className="btn-row">{footer}</div>
+          </div>
         )}
       </div>
     </div>,
