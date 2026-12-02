@@ -82,6 +82,21 @@ export async function updateSession(request: NextRequest) {
     if (path === "/banned") return redirectTo("/");
 
     if (needsAdmin && role !== "admin") return redirectTo("/403");
+
+    // An admin opening the site fresh (typed address, bookmark, home-screen
+    // app) lands on the order form. Only a top-level load the user started
+    // themselves (Sec-Fetch-Site: none) counts, so the sidebar's link to the
+    // store and links from inside the site still show the storefront.
+    if (
+      role === "admin" &&
+      path === "/" &&
+      request.method === "GET" &&
+      !request.headers.has("rsc") &&
+      request.headers.get("sec-fetch-mode") === "navigate" &&
+      request.headers.get("sec-fetch-site") === "none"
+    ) {
+      return redirectTo("/admin/orders/new");
+    }
     if (needsDelivery && role !== "delivery" && role !== "admin") return redirectTo("/403");
 
     // Profile completion gate: the storefront (home, products, checkout, cart,
