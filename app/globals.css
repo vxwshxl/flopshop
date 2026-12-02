@@ -4,10 +4,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: var(--font-figtree);
-  /* No monospace in the interface: "mono" figures use the same family with
-     tabular numbers, so codes and amounts align without the terminal look. */
-  --font-mono: var(--font-figtree);
+  --font-sans: var(--font-geist-sans);
+  /* Figures use the interface family with tabular numbers (as the original
+     FlopShop did), so amounts align without a terminal look. */
+  --font-mono: var(--font-geist-sans);
 
   /* ── FlopShop interface tokens ──────────────────────────────────────────
      A graphite ramp for every surface, three text roles, one accent (the

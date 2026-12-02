@@ -8,7 +8,7 @@ export const CHART = {
   grid: "rgba(255,255,255,0.06)",
   axis: "#6e6e77",
   neutral: ["#8a8a93", "#6e6e77", "#55555d", "#45454c", "#38383e"],
-  font: "var(--font-figtree)",
+  font: "var(--font-geist-sans)",
 };
 
 export const tooltipStyle = {

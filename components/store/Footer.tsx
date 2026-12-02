@@ -72,7 +72,7 @@ export function Footer() {
               y="192"
               textLength="1000"
               lengthAdjust="spacingAndGlyphs"
-              fontFamily="var(--font-figtree), system-ui, sans-serif"
+              fontFamily="var(--font-geist-sans), system-ui, sans-serif"
               fontWeight="900"
               fontSize="232"
             >

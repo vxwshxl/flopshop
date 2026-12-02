@@ -41,7 +41,7 @@ interface NavItem {
 }
 
 const sections: { title?: string; items: NavItem[] }[] = [
-  { items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }] },
+  { title: "Overview", items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }] },
   {
     title: "Sell",
     items: [
@@ -112,7 +112,7 @@ function NavRow({ item, active }: { item: NavItem; active: boolean }) {
         pending && !active && "opacity-80"
       )}
     >
-      <Icon className="size-4 shrink-0" strokeWidth={on ? 2 : 1.75} />
+      <Icon className="size-4 shrink-0" />
       <span className="truncate">{item.label}</span>
     </span>
   );
@@ -139,7 +139,9 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
     <nav className="flex flex-col gap-4 px-3 py-4">
       {sections.map((section, i) => (
         <div key={section.title ?? `s${i}`} className="flex flex-col gap-0.5">
-          {section.title && <p className="mb-1 px-3 text-xs text-fg-3">{section.title}</p>}
+          {section.title && (
+            <p className="mb-1 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-fg-3">{section.title}</p>
+          )}
           {section.items.map((item) => (
             <Link key={item.href} href={item.href} onClick={onNavigate} className="focus-ring block rounded-control">
               <NavRow item={item} active={item.href === activeHref} />
@@ -157,11 +159,11 @@ function FooterLinks() {
   return (
     <div className="flex flex-col gap-0.5 border-t border-line p-3">
       <Link href="/" className={row}>
-        <ExternalLink className="size-4 text-fg-3" strokeWidth={1.75} /> View store
+        <ExternalLink className="size-4 text-fg-3" /> View store
       </Link>
       <form action="/auth/signout" method="post">
         <button className={row}>
-          <LogOut className="size-4 text-fg-3" strokeWidth={1.75} /> Sign out
+          <LogOut className="size-4 text-fg-3" /> Sign out
         </button>
       </form>
     </div>
