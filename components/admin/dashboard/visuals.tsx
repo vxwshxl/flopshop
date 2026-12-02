@@ -32,7 +32,7 @@ export function MoneyMix({ mix, currency, className }: { mix: MoneyMixData; curr
         )}
       </div>
       <ul className="flex flex-col gap-2">
-        {MIX.map((m) => (
+        {MIX.filter((m) => Number(mix[m.key]) > 0 || m.key === "cash" || m.key === "upi").map((m) => (
           <li key={m.key} className="leader text-[13px]">
             <span className="leader-label flex items-center gap-2 text-fg-2">
               <span className={cn("size-2 shrink-0 rounded-[2px]", m.swatch)} />
@@ -112,7 +112,7 @@ export function HourHeatmap({ heat }: { heat: { d: number; h: number; n: number 
                 <span
                   key={h}
                   title={`${DAYS[d]} ${hourLabel(h)}: ${n} ${n === 1 ? "order" : "orders"}`}
-                  className={cn("aspect-square rounded-[3px]", n ? "bg-accent" : "bg-white/[0.04]")}
+                  className={cn("h-5 rounded-[3px] sm:h-6", n ? "bg-accent" : "bg-white/[0.04]")}
                   style={n ? { opacity: 0.18 + 0.82 * Math.sqrt(n / max) } : undefined}
                 />
               ))}

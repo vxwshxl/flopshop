@@ -168,7 +168,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
               hint={`${Number(d.dues_people)} people${walletDebt > 0 ? ` · ${money(walletDebt)} wallet debt` : ""}`}
             />
           </InsightTrigger>
-          <InsightTrigger lens={{ kind: "low" }} label="Running low" className="col-span-2 lg:col-span-1">
+          <InsightTrigger lens={{ kind: "low" }} label="Running low">
             <Stat interactive label="Running low" value={d.low_count} tone={d.low_count ? "danger" : undefined} hint={`of ${d.active_products} active products`} />
           </InsightTrigger>
         </div>

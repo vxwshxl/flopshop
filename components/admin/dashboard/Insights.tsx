@@ -350,7 +350,7 @@ function DuesBody({ d, currency, onNavigate }: { d: DuesDetail; currency: string
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] text-fg">
                       {p.name}
-                      {p.room && <span className="ml-2 text-fg-3">Room {p.room}</span>}
+                      {p.room && <span className="ml-2 text-fg-3">{p.room}</span>}
                     </span>
                     <span className="block text-xs text-fg-3">
                       {p.n} {p.n === 1 ? "order" : "orders"} · oldest{" "}
@@ -436,7 +436,7 @@ function LowBody({ rows, currency, onNavigate }: { rows: LowStockRow[]; currency
             <tbody className="divide-y divide-line">
               {shown.map((r) => {
                 const perDay = Number(r.sold_30d) / 30;
-                const lasts = Number(r.stock) <= 0 ? "Out" : perDay > 0 ? `${Math.max(1, Math.round(Number(r.stock) / perDay))} days` : "—";
+                const lasts = Number(r.stock) <= 0 ? "Out" : perDay > 0 ? (() => { const n = Math.max(1, Math.round(Number(r.stock) / perDay)); return `${n} ${n === 1 ? "day" : "days"}`; })() : "—";
                 return (
                   <tr key={r.id} className="hover:bg-surface-2">
                     <td className="truncate px-3 py-2">
