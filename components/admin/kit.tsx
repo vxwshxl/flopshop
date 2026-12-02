@@ -113,6 +113,7 @@ export function Stat({
   tone,
   emphasis = false,
   href,
+  interactive = false,
   className,
 }: {
   label: React.ReactNode;
@@ -121,6 +122,8 @@ export function Stat({
   tone?: "ok" | "warn" | "danger";
   emphasis?: boolean;
   href?: string;
+  /** Hover look for a card wrapped in a click target (e.g. an insight trigger). */
+  interactive?: boolean;
   className?: string;
 }) {
   const body = (
@@ -134,16 +137,40 @@ export function Stat({
       >
         {value}
       </p>
-      {hint && <p className="mt-1 truncate text-xs text-fg-3">{hint}</p>}
+      {hint && <div className="mt-1 truncate text-xs text-fg-3">{hint}</div>}
     </>
   );
-  const base = cn("stat-card min-w-0 rounded-card border border-line bg-surface p-4", className);
+  const base = cn(
+    "stat-card min-w-0 rounded-card border border-line bg-surface p-4",
+    interactive && "h-full cursor-pointer transition-colors hover:border-line-2 hover:bg-surface-2",
+    className
+  );
   return href ? (
     <Link href={href} className={cn(base, "focus-ring block transition-colors hover:border-line-2 hover:bg-surface-2")}>
       {body}
     </Link>
   ) : (
     <div className={base}>{body}</div>
+  );
+}
+
+/**
+ * How a figure moved against the window before it: "+12% vs previous 7 days".
+ * Green up, red down; `invert` flips that for figures where less is better.
+ */
+export function Delta({ now, prev, label, invert = false }: { now: number; prev: number | null | undefined; label?: string; invert?: boolean }) {
+  if (prev == null) return label ? <span>{label}</span> : null;
+  if (!prev) return <span>{now ? "New" : "No change"}{label ? ` ${label}` : ""}</span>;
+  const pct = ((now - prev) / Math.abs(prev)) * 100;
+  const flat = Math.abs(pct) < 0.5;
+  const good = invert ? pct < 0 : pct > 0;
+  return (
+    <span className="whitespace-nowrap">
+      <span className={cn("font-mono tabular-nums", flat ? "text-fg-2" : good ? "text-ok" : "text-danger")}>
+        {flat ? "±0%" : `${pct > 0 ? "+" : "−"}${Math.abs(pct) >= 10 ? Math.round(Math.abs(pct)) : Math.abs(pct).toFixed(1)}%`}
+      </span>
+      {label && <span className="ml-1">{label}</span>}
+    </span>
   );
 }
 
