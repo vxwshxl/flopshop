@@ -7,7 +7,8 @@ import { Page, PageHeader, Panel, Stat, Delta, Leader, Receipt, ReceiptRule, Amo
 import { CategoryPie } from "@/components/admin/CategoryPie";
 import { InsightsProvider, InsightTrigger } from "@/components/admin/dashboard/Insights";
 import { TrendChart, type TrendPoint } from "@/components/admin/dashboard/TrendChart";
-import { CustomerRanks, HourHeatmap, MoneyMix, ProductRanks, TypeSplit } from "@/components/admin/dashboard/visuals";
+import { CustomerRanks, MoneyMix, ProductRanks, TypeSplit } from "@/components/admin/dashboard/visuals";
+import { HourHeatmap, type HeatCell } from "@/components/admin/dashboard/HourHeatmap";
 import type { Lens, MoneyMixData, OrderTypes, RecentOrder, TopCustomer, TopProduct } from "@/components/admin/dashboard/types";
 import { DashboardRangeSelect } from "@/components/admin/DashboardRangeSelect";
 import { DASHBOARD_RANGES, type DashboardRange } from "@/lib/constants/dashboard";
@@ -35,7 +36,7 @@ interface DashData {
   categories: { id: string | null; name: string; value: number }[];
   top_products: TopProduct[];
   top_customers: TopCustomer[];
-  heat: { d: number; h: number; n: number }[];
+  heat: HeatCell[];
   dues: number;
   dues_people: number;
   wallet_debt: number;
@@ -278,8 +279,8 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         </div>
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <Panel title="When people order" description={`Orders by weekday and hour, ${rangeLabel.toLowerCase()}`}>
-            <HourHeatmap heat={d.heat} />
+          <Panel title="When people order" description={`Orders by weekday and hour, ${rangeLabel.toLowerCase()}. Hover a square for its figures`}>
+            <HourHeatmap heat={d.heat} currency={currency} />
           </Panel>
           <Panel title="Sales by category" description="Click one for its best sellers">
             <CategoryPie

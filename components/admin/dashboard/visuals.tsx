@@ -79,56 +79,7 @@ export function TypeSplit({ types, currency }: { types: OrderTypes; currency: st
 }
 
 // ── When people order: weekday x hour ─────────────────────────────────────────
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const hourLabel = (h: number) => (h === 0 ? "12 am" : h < 12 ? `${h} am` : h === 12 ? "12 pm" : `${h - 12} pm`);
-
-export function HourHeatmap({ heat }: { heat: { d: number; h: number; n: number }[] }) {
-  const grid = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
-  for (const c of heat) if (c.d >= 0 && c.d < 7 && c.h >= 0 && c.h < 24) grid[c.d][c.h] += Number(c.n);
-  const max = Math.max(0, ...grid.flat());
-  if (!max) return <p className="py-6 text-center text-[13px] text-fg-3">No orders in this range</p>;
-
-  // The busiest two-hour stretch across the week, and the busiest day.
-  const byHour = Array.from({ length: 24 }, (_, h) => grid.reduce((s, row) => s + row[h], 0));
-  let peak = 0;
-  for (let h = 1; h < 24; h++) if (byHour[h] + byHour[(h + 1) % 24] > byHour[peak] + byHour[(peak + 1) % 24]) peak = h;
-  const byDay = grid.map((row) => row.reduce((s, n) => s + n, 0));
-  const topDay = byDay.indexOf(Math.max(...byDay));
-  const total = byDay.reduce((s, n) => s + n, 0);
-  const rush = byHour[peak] + byHour[(peak + 1) % 24];
-
-  return (
-    <div className="flex flex-col gap-4">
-      <p className="text-[13px] text-fg-2">
-        Busiest between <span className="text-fg">{hourLabel(peak)}</span> and <span className="text-fg">{hourLabel((peak + 2) % 24)}</span>, with{" "}
-        <span className="font-mono tabular-nums text-fg">{sharePct(rush, total)}</span> of orders. {DAYS[topDay]} is the busiest day
-      </p>
-      <div className="overflow-x-auto">
-        <div className="grid min-w-[30rem] grid-cols-[2.25rem_repeat(24,minmax(0,1fr))] gap-[3px]">
-          {grid.map((row, d) => (
-            <div key={d} className="contents">
-              <span className="pr-1 text-[11px] leading-none text-fg-3 [align-self:center]">{DAYS[d]}</span>
-              {row.map((n, h) => (
-                <span
-                  key={h}
-                  title={`${DAYS[d]} ${hourLabel(h)}: ${n} ${n === 1 ? "order" : "orders"}`}
-                  className={cn("h-5 rounded-[3px] sm:h-6", n ? "bg-accent" : "bg-white/[0.04]")}
-                  style={n ? { opacity: 0.18 + 0.82 * Math.sqrt(n / max) } : undefined}
-                />
-              ))}
-            </div>
-          ))}
-          <span />
-          {Array.from({ length: 24 }, (_, h) => (
-            <span key={h} className="pt-1 text-center font-mono text-[10px] text-fg-3">
-              {h % 6 === 0 ? hourLabel(h).replace(" ", "") : ""}
-            </span>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 /** Orders per hour of one slice: 24 thin bars. */
 export function HourBars({ hours }: { hours: number[] }) {

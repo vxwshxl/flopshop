@@ -100,9 +100,10 @@ BEGIN
             FROM lp GROUP BY who ORDER BY spent DESC LIMIT 6) t
     ), '[]'),
     'heat', coalesce((
-      SELECT jsonb_agg(jsonb_build_object('d', d, 'h', h, 'n', n))
+      SELECT jsonb_agg(jsonb_build_object('d', d, 'h', h, 'n', n, 'rev', rev, 'profit', round(pr, 2), 'days', days))
       FROM (SELECT (extract(isodow FROM created_at AT TIME ZONE 'Asia/Kolkata')::int - 1) d,
-                   extract(hour FROM created_at AT TIME ZONE 'Asia/Kolkata')::int h, count(*) n
+                   extract(hour FROM created_at AT TIME ZONE 'Asia/Kolkata')::int h, count(*) n,
+                   sum(total_amount) rev, sum(profit) pr, count(DISTINCT ist_day(created_at)) days
             FROM lp GROUP BY 1, 2) t
     ), '[]'),
     'dues', (SELECT coalesce(sum(greatest(total_amount - coalesce(amount_paid, 0), 0)), 0) FROM orders WHERE status <> 'cancelled' AND payment_status IN ('pending', 'partial')),
