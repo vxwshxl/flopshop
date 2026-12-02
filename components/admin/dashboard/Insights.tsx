@@ -187,7 +187,7 @@ function SliceBody({ d, currency, category, onNavigate }: { d: SliceDetail; curr
         <Stat label={category ? "Items sold" : "Average order"} value={category ? Number(d.items) : money(revenue / d.orders, currency)} hint={category ? undefined : `${Number(d.items)} items sold`} />
       </div>
 
-      <div className="grid gap-7 sm:grid-cols-2">
+      <div className={d.mix ? "grid gap-7 sm:grid-cols-2" : "grid gap-7"}>
         {d.mix && (
           <Section title="How it was paid">
             <MoneyMix mix={d.mix} currency={currency} />
@@ -195,7 +195,7 @@ function SliceBody({ d, currency, category, onNavigate }: { d: SliceDetail; curr
         )}
         <Section title="When orders came in">
           <HourBars hours={d.hours} />
-          <TypeSplit types={d.types} currency={currency} />
+          {!category && <TypeSplit types={d.types} currency={currency} />}
         </Section>
       </div>
 
