@@ -54,22 +54,27 @@ export function HourHeatmap({ heat, currency }: { heat: HeatCell[]; currency: st
     };
   }, [heat]);
 
-  const box = React.useRef<HTMLDivElement>(null);
   const [hover, setHover] = React.useState<{ d: number; h: number; x: number; y: number; align: "left" | "center" | "right" } | null>(null);
+  // The card is placed for where the square was; drop it when the page moves.
+  React.useEffect(() => {
+    if (!hover) return;
+    const clear = () => setHover(null);
+    window.addEventListener("scroll", clear, { capture: true, passive: true });
+    return () => window.removeEventListener("scroll", clear, { capture: true });
+  }, [hover]);
 
   if (!max) return <p className="py-6 text-center text-[13px] text-fg-3">No orders in this range</p>;
 
   const onOver = (e: React.PointerEvent) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-cell]");
-    const root = box.current;
-    if (!el || !root) return;
+    if (!el) return;
     const d = Number(el.dataset.d);
     const h = Number(el.dataset.h);
     if (hover?.d === d && hover?.h === h) return;
+    // Fixed to the viewport, so the scrolling grid can't clip the card.
     const r = el.getBoundingClientRect();
-    const b = root.getBoundingClientRect();
-    const x = r.left - b.left + r.width / 2;
-    setHover({ d, h, x, y: r.top - b.top, align: x < 120 ? "left" : x > b.width - 120 ? "right" : "center" });
+    const x = r.left + r.width / 2;
+    setHover({ d, h, x, y: r.top, align: x < 120 ? "left" : x > window.innerWidth - 120 ? "right" : "center" });
   };
 
   const cell = hover ? grid[hover.d][hover.h] : null;
@@ -83,7 +88,7 @@ export function HourHeatmap({ heat, currency }: { heat: HeatCell[]; currency: st
       </p>
 
       <div className="overflow-x-auto">
-        <div ref={box} className="relative min-w-[30rem]" onPointerLeave={() => setHover(null)}>
+        <div className="min-w-[30rem]" onPointerLeave={() => setHover(null)}>
           <div className="grid grid-cols-[2.25rem_repeat(24,minmax(0,1fr))] gap-[3px]" onPointerOver={onOver}>
             {grid.map((row, d) => (
               <React.Fragment key={d}>
@@ -113,7 +118,7 @@ export function HourHeatmap({ heat, currency }: { heat: HeatCell[]; currency: st
 
           {cell && hover && (
             <div
-              className="pointer-events-none absolute z-20 w-52 rounded-[10px] border border-line-2 bg-surface-2 px-3 py-2.5 text-xs shadow-[0_12px_32px_-12px_rgba(0,0,0,0.9)]"
+              className="pointer-events-none fixed z-[80] w-52 rounded-[10px] border border-line-2 bg-surface-2 px-3 py-2.5 text-xs shadow-[0_12px_32px_-12px_rgba(0,0,0,0.9)]"
               style={{
                 left: hover.x,
                 top: hover.y - 8,
