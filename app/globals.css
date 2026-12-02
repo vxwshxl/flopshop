@@ -223,7 +223,7 @@ body {
    A4 page. Hiding every other body child keeps the document exactly one invoice
    tall, so the tall admin/store UI can't spill a blank trailing page. */
 @media print {
-  @page { size: A4; margin: 14mm; }
+  @page { size: A4; margin: 12mm 14mm; }
   /* Force a white page so the dark admin/store UI doesn't bleed a black page. */
   html, body { background: #fff !important; height: auto !important; }
   /* Hide the whole app shell (and toaster); show only the portal. */
@@ -231,11 +231,19 @@ body {
   .print-portal { display: block !important; }
   .print-area {
     margin: 0 auto;
-    padding: 0;
+    padding: 0 !important;
     width: 100%;
-    max-width: 170mm;
+    max-width: none !important;
+    border-radius: 0 !important;
+    /* A4 is 297mm tall; @page leaves 12mm top and bottom. The sheet fills that
+       so the footer lands at the foot of the page instead of mid-page. */
+    min-height: 270mm;
+    display: flex;
+    flex-direction: column;
     background: #fff !important;
     color: #111 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   .no-print { display: none !important; }
 }
@@ -319,15 +327,31 @@ input[type="number"] {
 
 /* ============ Button rows ============
    Two or more buttons side by side share the row equally (50/50, thirds…).
-   When a button would get narrower than ~8.5rem they stack, one per line. */
-.btn-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
-  gap: 0.5rem;
-  width: 100%;
+   When a button would get narrower than ~8.5rem they stack, one per line.
+   In the components layer so responsive utilities (sm:flex, sm:w-auto) win. */
+@layer components {
+  .btn-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: 0.5rem;
+    width: 100%;
+  }
+  .btn-row > *,
+  .btn-row > a > button {
+    width: 100%;
+    min-width: 0;
+  }
 }
-.btn-row > *,
-.btn-row > a > button {
-  width: 100%;
-  min-width: 0;
+
+/* ============ Invoice sheet ============ */
+.invoice-sheet {
+  max-width: 210mm;
+  padding: 32px;
+  border-radius: 10px;
+}
+.invoice-sheet .invoice-footer {
+  margin-top: auto;
+}
+@media (max-width: 640px) {
+  .invoice-sheet { padding: 18px; font-size: 12px; }
 }

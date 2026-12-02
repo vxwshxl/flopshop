@@ -142,7 +142,7 @@ export default async function OrderDetailPage({
         </div>
       )}
 
-      <div className="rounded-lg border border-line bg-white p-5 shadow-sm">
+      <div className="overflow-hidden rounded-card border border-line">
         <Invoice order={order} settings={settings} showOtp={showOtp} />
       </div>
 

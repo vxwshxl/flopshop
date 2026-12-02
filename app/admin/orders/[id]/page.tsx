@@ -128,7 +128,7 @@ export default async function AdminOrderDetail({
           </Panel>
 
           <Panel title="Invoice" description={order.invoice_number ?? undefined}>
-            <div className="rounded-card bg-white p-4">
+            <div className="overflow-hidden rounded-card">
               <Invoice order={order} settings={settings} />
             </div>
           </Panel>

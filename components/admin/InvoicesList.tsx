@@ -96,7 +96,7 @@ export function InvoicesList({ orders, total, revenue, settings }: { orders: Row
         open={!!target}
         onClose={() => setTarget(null)}
         title={`Invoice ${target?.invoice_number ?? target?.order_number ?? ""}`}
-        className="max-w-2xl"
+        className="max-w-3xl [&>div:nth-child(2)]:bg-canvas"
         footer={
           <>
             <Button variant="ghost" onClick={() => setTarget(null)}>
@@ -109,7 +109,7 @@ export function InvoicesList({ orders, total, revenue, settings }: { orders: Row
         }
       >
         {target && (
-          <div className="rounded-card bg-white p-4">
+          <div className="overflow-hidden rounded-card">
             <Invoice order={target} settings={settings} />
           </div>
         )}

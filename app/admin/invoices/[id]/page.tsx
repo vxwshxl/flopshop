@@ -26,7 +26,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         description={`${order.customer_name} · order ${order.order_number}`}
         actions={<PrintButton label="Print" />}
       />
-      <div className="mx-auto max-w-md rounded-card bg-white p-6">
+      <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-card shadow-[0_20px_50px_-20px_rgba(0,0,0,0.8)]">
         <Invoice order={order} settings={settings} />
       </div>
 

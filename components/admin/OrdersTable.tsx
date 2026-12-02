@@ -489,7 +489,7 @@ export function OrdersTable({
         open={!!invoiceTarget}
         onClose={() => setInvoiceTarget(null)}
         title={`Invoice ${invoiceTarget?.invoice_number ?? invoiceTarget?.order_number ?? ""}`}
-        className="max-w-2xl"
+        className="max-w-3xl [&>div:nth-child(2)]:bg-canvas"
         footer={
           <>
             <Button variant="ghost" onClick={() => setInvoiceTarget(null)}>
@@ -502,7 +502,7 @@ export function OrdersTable({
         }
       >
         {invoiceTarget && (
-          <div className="rounded-card bg-white p-4">
+          <div className="overflow-hidden rounded-card">
             <Invoice order={invoiceTarget} settings={settings} />
           </div>
         )}
