@@ -194,7 +194,7 @@ export function CashBookView({
             </Button>
           </span>
         ) : r.tag ? (
-          <span className="inline-flex gap-1">
+          <span className="grid w-full grid-cols-2 gap-2 md:inline-flex md:w-auto md:gap-1">
             <Button size="sm" variant="outline" onClick={() => tag(r, "cash")}>
               Cash
             </Button>

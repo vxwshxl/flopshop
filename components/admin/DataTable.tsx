@@ -276,7 +276,7 @@ export function DataTable<T>({
           )}
           {filters && (
             // Phones: the filters share the row (and wrap when they run out of room). Desktop: natural size.
-            <div className="flex min-w-0 flex-wrap items-center gap-2 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:basis-36 lg:[&>*]:flex-none lg:[&>*]:basis-auto">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:basis-36 [&>[role=tablist]]:basis-full lg:[&>*]:flex-none lg:[&>*]:basis-auto lg:[&>[role=tablist]]:basis-auto">
               {filters}
             </div>
           )}
