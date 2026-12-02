@@ -343,6 +343,18 @@ input[type="number"] {
     min-width: 0;
   }
 }
+/* Phones: a control inside .btn-row spans its share even when it carries its
+   own width (a w-44 select in a page header). Only below sm, so desktop keeps
+   the natural sizes PageHeader asks for. */
+@layer utilities {
+  @media (width < 40rem) {
+    .btn-row.btn-row > *,
+    .btn-row.btn-row > a > button {
+      width: 100%;
+    }
+  }
+}
+
 
 /* ============ Invoice sheet ============ */
 .invoice-sheet {

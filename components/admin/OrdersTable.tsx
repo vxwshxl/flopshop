@@ -217,7 +217,7 @@ export function OrdersTable({
     router.refresh();
   }
 
-  const statusSelect = (o: Row) => {
+  const statusSelect = (o: Row, wide = false) => {
     // Walk-in pickups can be completed inline; online pickups complete on the
     // detail page so the OTP is checked.
     const available = adminSettableStatuses(o.order_type).filter(
@@ -226,7 +226,7 @@ export function OrdersTable({
     const current = statusOf(o);
     const options = available.includes(current) ? available : [current, ...available];
     return (
-      <Select value={current} disabled={pending} onChange={(e) => changeStatus(o, e.target.value as OrderStatus)} className="w-36">
+      <Select value={current} disabled={pending} onChange={(e) => changeStatus(o, e.target.value as OrderStatus)} className={wide ? "w-full" : "w-36"}>
         {options.map((s) => (
           <option key={s} value={s}>
             {statusLabel(s, o.order_type)}
@@ -341,8 +341,9 @@ export function OrdersTable({
       mobile: "actions",
       className: "w-[1%] whitespace-nowrap",
       cell: (o) => (
-        <span className="inline-flex items-center gap-1">
-          <span className="md:hidden">{statusSelect(o)}</span>
+        // Phones: the status dropdown takes what the buttons leave of the row.
+        <span className="flex w-full items-center gap-1 md:inline-flex md:w-auto">
+          <span className="min-w-0 flex-1 md:hidden">{statusSelect(o, true)}</span>
           {payOf(o) !== "paid" && statusOf(o) !== "cancelled" && (
             <Button size="sm" variant="outline" onClick={() => markPaid(o.id)} disabled={pending}>
               Mark paid
@@ -412,7 +413,7 @@ export function OrdersTable({
             <Select value={status} onChange={(e) => url.set({ status: e.target.value === "all" ? null : e.target.value })} className="sm:hidden">
               {(["all", ...ORDER_STATUSES] as StatusTab[]).map((s) => (
                 <option key={s} value={s}>
-                  {s === "all" ? `All statuses (${page.all})` : `${STATUS_LABELS[s]} (${page.counts[s] ?? 0})`}
+                  {s === "all" ? "Any status" : `${STATUS_LABELS[s]} · ${page.counts[s] ?? 0}`}
                 </option>
               ))}
             </Select>
