@@ -72,6 +72,22 @@ export function PurchasesTable({
     router.refresh();
   }
 
+  const paidCell = (p: PurchaseRow, wide = false) => {
+    const m = paidBy(p);
+    if (m === "split") return <Badge tone="neutral">Cash + UPI</Badge>;
+    return (
+      <Select
+        value={m ?? ""}
+        onChange={(e) => setPaid(p, e.target.value as "cash" | "upi")}
+        className={`${wide ? "w-full" : "w-28"} ${m ? "" : "[&>button]:border-warn/50 [&>button]:text-warn"}`}
+      >
+        {!m && <option value="">Not tagged</option>}
+        <option value="cash">Cash</option>
+        <option value="upi">UPI</option>
+      </Select>
+    );
+  };
+
   const columns: Column<PurchaseRow>[] = [
     {
       key: "date",
@@ -132,22 +148,9 @@ export function PurchasesTable({
       key: "paid",
       header: "Paid by",
       interactive: true,
-      mobile: "badge",
-      cell: (p) => {
-        const m = paidBy(p);
-        if (m === "split") return <Badge tone="neutral">Cash + UPI</Badge>;
-        return (
-          <Select
-            value={m ?? ""}
-            onChange={(e) => setPaid(p, e.target.value as "cash" | "upi")}
-            className={`w-28 ${m ? "" : "[&>button]:border-warn/50 [&>button]:text-warn"}`}
-          >
-            {!m && <option value="">Not tagged</option>}
-            <option value="cash">Cash</option>
-            <option value="upi">UPI</option>
-          </Select>
-        );
-      },
+      // Phones show it on the action line instead, where it can take the room.
+      mobile: false,
+      cell: (p) => paidCell(p),
     },
     {
       key: "actions",
@@ -157,7 +160,8 @@ export function PurchasesTable({
       mobile: "actions",
       className: "w-[1%] whitespace-nowrap",
       cell: (p) => (
-        <span className="inline-flex gap-1">
+        <span className="flex w-full items-center gap-1 md:inline-flex md:w-auto">
+          <span className="min-w-0 flex-1 md:hidden">{paidCell(p, true)}</span>
           <Button size="icon-sm" variant="ghost" aria-label={`Edit ${p.product_name}`} onClick={() => setEditing(p)}>
             <Pencil />
           </Button>
