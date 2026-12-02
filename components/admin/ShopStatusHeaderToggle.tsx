@@ -70,8 +70,16 @@ export function ShopStatusHeaderToggle() {
       }`}
     >
       <span>{open ? "OPEN" : "CLOSED"}</span>
-      <span className={`relative h-4 w-7 rounded-full transition-colors ${open ? "bg-green-500" : "bg-red-500"}`}>
-        <span className={`absolute top-0.5 size-3 rounded-full bg-white shadow transition-transform duration-200 ${open ? "translate-x-3.5" : "translate-x-0.5"}`} />
+      {/* Track 28×16 with 2px padding; the 12px knob travels the 12px left inside it. */}
+      <span
+        aria-hidden
+        className={`flex h-4 w-7 shrink-0 items-center rounded-full p-0.5 transition-colors ${open ? "bg-green-500" : "bg-red-500"}`}
+      >
+        <span
+          className={`size-3 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            open ? "translate-x-3" : "translate-x-0"
+          }`}
+        />
       </span>
     </button>
   );

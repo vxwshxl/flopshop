@@ -50,7 +50,11 @@ export function PageHeader({
         </div>
         {description && <p className="mt-1.5 max-w-2xl text-sm text-fg-2">{description}</p>}
       </div>
-      {actions && <div className="btn-row sm:w-auto sm:min-w-[18rem] sm:max-w-[34rem] sm:shrink-0">{actions}</div>}
+      {actions && (
+        // Phones: the row spans the width, buttons share it equally. Desktop:
+        // buttons keep their natural size, and side-by-side ones match widths.
+        <div className="btn-row sm:flex sm:w-auto sm:shrink-0 sm:items-center sm:gap-2 sm:[&>*]:w-auto sm:[&>*]:min-w-[9rem]">{actions}</div>
+      )}
     </header>
   );
 }
