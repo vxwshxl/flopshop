@@ -1,6 +1,6 @@
 "use client";
 
-import { OrderStatusBadge } from "@/components/store/OrderStatusBadge";
+import { OrderStatusBadge } from "@/components/admin/OrderStatusBadge";
 import { Amount } from "@/components/admin/kit";
 import { DataTable, type Column } from "@/components/admin/DataTable";
 import { byDate, byNum, byText } from "@/lib/hooks/useTableControls";

@@ -7,7 +7,7 @@ import { Sheet } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/admin/DataTable";
 import { Stat, Amount } from "@/components/admin/kit";
-import { OrderStatusBadge } from "@/components/store/OrderStatusBadge";
+import { OrderStatusBadge } from "@/components/admin/OrderStatusBadge";
 import { cn } from "@/lib/utils/cn";
 import { formatCurrency, formatDate, formatTime, istDateString } from "@/lib/utils/formatters";
 import { getDuesAction, getLowStockAction, getSliceAction } from "@/app/admin/insights-actions";

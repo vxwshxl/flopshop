@@ -15,7 +15,7 @@ export default async function DeliveryLayout({ children }: { children: React.Rea
 
   return (
     <SettingsProvider initial={settings}>
-      <div className="flex min-h-screen flex-col bg-surface-2 text-fg">
+      <div className="flex min-h-screen flex-col bg-black text-fg">
         <Navbar shopName={settings.shop_name} user={navUser} role={profile.role as Role} />
         <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">{children}</main>
       </div>

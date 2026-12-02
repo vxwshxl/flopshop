@@ -25,12 +25,12 @@ export function CategoryFilter({ categories, active, onChange }: Props) {
   const open = tree.find((g) => g.root.id === active || g.children.some((c) => c.id === active));
 
   const sections: ToggleOption[] = [
-    { value: "all", label: "All" },
+    { value: "all", label: <><span>🛍️</span> All</> },
     ...tree.map(({ root }) => ({
       value: root.id,
       label: (
         <>
-          {root.name}
+          <span>{root.icon}</span> {root.name}
         </>
       ),
     })),
@@ -45,7 +45,7 @@ export function CategoryFilter({ categories, active, onChange }: Props) {
           value: c.id,
           label: (
             <>
-              {c.name}
+              <span>{c.icon}</span> {c.name}
             </>
           ),
         })),

@@ -11,7 +11,7 @@ import { CustomerRanks, HourHeatmap, MoneyMix, ProductRanks, TypeSplit } from "@
 import type { Lens, MoneyMixData, OrderTypes, RecentOrder, TopCustomer, TopProduct } from "@/components/admin/dashboard/types";
 import { DashboardRangeSelect } from "@/components/admin/DashboardRangeSelect";
 import { DASHBOARD_RANGES, type DashboardRange } from "@/lib/constants/dashboard";
-import { OrderStatusBadge } from "@/components/store/OrderStatusBadge";
+import { OrderStatusBadge } from "@/components/admin/OrderStatusBadge";
 import { formatCurrency, formatDate, formatTime, getISTTimeBounds, toISTDate, istDateString } from "@/lib/utils/formatters";
 
 export const dynamic = "force-dynamic";

@@ -1,11 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { Minus, Plus, Package } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import toast from "react-hot-toast";
-import { Modal } from "@/components/ui/modal";
+import { Modal } from "@/components/store/ui/modal";
 import { useSettings } from "@/lib/hooks/useSettings";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/store/ui/button";
 import { useCart } from "@/lib/hooks/useCart";
 import { formatCurrency } from "@/lib/utils/formatters";
 import { imagePositionStyle } from "@/lib/utils/image";
@@ -33,17 +33,17 @@ export function ProductDetailModal({
 
   return (
     <Modal open={open} onClose={onClose} className="max-w-md">
-      <div className="relative mx-auto mb-4 aspect-[4/5] w-full max-w-[260px] overflow-hidden rounded-lg bg-surface-3">
+      <div className="relative mx-auto mb-4 aspect-[4/5] w-full max-w-[260px] overflow-hidden rounded-lg bg-stone-50 dark:bg-stone-800">
         {product.image_url ? (
           <Image src={product.image_url} alt={product.name} fill style={imagePositionStyle(product.details)} sizes="260px" />
         ) : (
           <div className="flex h-full items-center justify-center text-6xl">
-            <Package className="size-10 text-fg-3" />
+            {product.category?.icon ?? "🍫"}
           </div>
         )}
         {outOfStock && (
-          <div className="absolute inset-0 flex items-center justify-center bg-stone-950/70">
-            <span className="rounded-full bg-danger/15 px-3 py-1 text-xs font-medium text-fg">
+          <div className="absolute inset-0 flex items-center justify-center bg-white/75 dark:bg-stone-950/70">
+            <span className="rounded-full bg-red-600 px-3 py-1 text-xs font-semibold text-white">
               Out of Stock
             </span>
           </div>
@@ -52,19 +52,19 @@ export function ProductDetailModal({
 
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-medium text-fg">{product.name}</h2>
-          {d?.brand && <p className="text-sm text-fg-2">{[d.brand, d.quantity].filter(Boolean).join(" · ")}</p>}
+          <h2 className="text-lg font-extrabold text-stone-950 dark:text-white">{product.name}</h2>
+          {d?.brand && <p className="text-sm text-stone-500 dark:text-stone-400">{[d.brand, d.quantity].filter(Boolean).join(" · ")}</p>}
         </div>
-        <span className="shrink-0 text-xl font-medium text-fg">
+        <span className="shrink-0 text-xl font-extrabold text-stone-950 dark:text-white">
           {formatCurrency(product.selling_price, currency)}
         </span>
       </div>
 
-      {product.description && <p className="mt-2 text-sm text-fg">{product.description}</p>}
+      {product.description && <p className="mt-2 text-sm text-stone-600 dark:text-stone-300">{product.description}</p>}
 
       {product.category && (
         <span
-          className="mt-3 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium text-fg"
+          className="mt-3 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium text-white"
           style={{ backgroundColor: product.category.color }}
         >
           {product.category.icon} {product.category.name}
@@ -81,7 +81,7 @@ export function ProductDetailModal({
             className="w-full"
             size="lg"
             onClick={() => {
-              if (!isOpen) return toast.error("The shop is currently closed");
+              if (!isOpen) return toast.error("The shop is currently closed.");
               addItem(product);
             }}
             disabled={!isOpen}
@@ -89,11 +89,11 @@ export function ProductDetailModal({
             Add to cart · {formatCurrency(product.selling_price, currency)}
           </Button>
         ) : (
-          <div className="flex items-center justify-between rounded-lg bg-accent px-2 text-accent-ink">
+          <div className="flex items-center justify-between rounded-lg bg-lime-500 px-2 text-stone-950">
             <button onClick={() => decrement(product.id)} className="grid h-11 w-11 place-items-center">
               <Minus className="h-4 w-4" />
             </button>
-            <span className="text-base font-medium">{qty} in cart</span>
+            <span className="text-base font-bold">{qty} in cart</span>
             <button
               onClick={() => increment(product.id)}
               disabled={qty >= product.current_stock}

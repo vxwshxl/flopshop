@@ -5,7 +5,7 @@ import { Page, PageHeader, Panel, DefinitionList, Leader, Receipt, Amount } from
 import { OrderManagePanel } from "@/components/admin/OrderManagePanel";
 import { OrderCustomerEdit } from "@/components/admin/OrderCustomerEdit";
 import { OrderItemsEdit } from "@/components/admin/OrderItemsEdit";
-import { OrderStatusBadge } from "@/components/store/OrderStatusBadge";
+import { OrderStatusBadge } from "@/components/admin/OrderStatusBadge";
 import { DeleteOrderButton } from "@/components/admin/DeleteOrderButton";
 import { PrintButton } from "@/components/PrintButton";
 import { PrintPortal } from "@/components/PrintPortal";

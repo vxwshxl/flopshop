@@ -74,7 +74,7 @@ export default async function OrderDetailPage({
   return (
     <div className="mx-auto max-w-2xl px-4 py-5">
       <RealtimeRefresh table="orders" channel={`order-${id}`} />
-      <Link href={back.href} className="mb-4 inline-flex items-center gap-1 text-sm text-fg-3 hover:text-fg">
+      <Link href={back.href} className="mb-4 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-stone-950 dark:hover:text-white">
         <ArrowLeft className="h-4 w-4" /> {back.label}
       </Link>
 
@@ -83,7 +83,7 @@ export default async function OrderDetailPage({
           for them to sit alongside. */}
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-medium text-fg">
+          <h1 className="truncate text-xl font-extrabold text-stone-950 dark:text-white">
             {order.order_number}
           </h1>
           <OrderStatusBadge status={order.status} />
@@ -95,35 +95,35 @@ export default async function OrderDetailPage({
       </div>
 
       {order.status !== "cancelled" && (
-        <div className="mb-6 flex items-center justify-between rounded-lg border p-4 shadow-sm border-line bg-surface-2">
+        <div className="mb-6 flex items-center justify-between rounded-lg border border-black/10 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-stone-900">
           {flow.map((s, i) => (
             <div key={s} className="flex flex-1 flex-col items-center text-center">
               <div
-                className={`grid h-7 w-7 place-items-center rounded-full text-xs font-semibold ${
+                className={`grid h-7 w-7 place-items-center rounded-full text-xs font-bold ${
                   i <= currentIdx
-                    ? "bg-accent text-accent-ink"
-                    : "bg-surface-3 text-fg-3"
+                    ? "bg-lime-500 text-stone-950"
+                    : "bg-stone-100 text-stone-400 dark:bg-stone-800 dark:text-stone-500"
                 }`}
               >
                 {i + 1}
               </div>
-              <span className="mt-1 text-[11px] text-fg-2">{STATUS_LABELS[s]}</span>
+              <span className="mt-1 text-[10px] text-stone-500 dark:text-stone-400">{STATUS_LABELS[s]}</span>
             </div>
           ))}
         </div>
       )}
 
       {asPartner && (
-        <div className="mb-6 rounded-lg border bg-lime-50 p-4 shadow-sm border-lime-400/25 bg-lime-400/[0.06]">
-          <p className="mb-3 flex items-center gap-2 text-xs font-medium text-accent">
+        <div className="mb-6 rounded-lg border border-lime-500/40 bg-lime-50 p-4 shadow-sm dark:border-lime-400/25 dark:bg-lime-400/[0.06]">
+          <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-lime-700 dark:text-lime-300">
             <Truck className="h-4 w-4" /> You&apos;re delivering this order
           </p>
           {order.customer_phone && (
             <a
               href={`tel:${order.customer_phone}`}
-              className="mb-3 flex items-center gap-2 text-sm font-medium hover:underline text-fg"
+              className="mb-3 flex items-center gap-2 text-sm font-medium text-stone-700 hover:underline dark:text-stone-200"
             >
-              <Phone className="h-4 w-4 text-accent" />
+              <Phone className="h-4 w-4 text-lime-600 dark:text-lime-400" />
               {order.customer_name} · {order.customer_phone}
             </a>
           )}
@@ -137,12 +137,12 @@ export default async function OrderDetailPage({
       )}
 
       {order.order_type === "pickup" && settings.shop_address?.trim() && (
-        <div className="mb-6 rounded-lg border border-lime-500/60 p-4 text-sm bg-accent/10 text-fg">
-          <span className="font-medium">Pickup — collect from:</span> {settings.shop_address}
+        <div className="mb-6 rounded-lg border border-lime-500/60 bg-lime-50 p-4 text-sm text-stone-700 dark:bg-lime-400/10 dark:text-stone-200">
+          <span className="font-semibold">Pickup — collect from:</span> {settings.shop_address}
         </div>
       )}
 
-      <div className="overflow-hidden rounded-card border border-line">
+      <div className="rounded-lg border border-black/10 bg-white p-5 shadow-sm">
         <Invoice order={order} settings={settings} showOtp={showOtp} />
       </div>
 

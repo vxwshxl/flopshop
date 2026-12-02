@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { Truck, Package, Wallet, StickyNote } from "lucide-react";
 import { claimDeliveryOrderAction } from "@/app/admin/orders/actions";
-import { OrderStatusBadge } from "@/components/store/OrderStatusBadge";
+import { OrderStatusBadge } from "@/components/admin/OrderStatusBadge";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { formatCurrency, formatDateTime, formatPaymentMethod, formatTime } from "@/lib/utils/formatters";

@@ -12,7 +12,7 @@ export const CHART = {
 };
 
 export const tooltipStyle = {
-  backgroundColor: "#1a1a1d",
+  backgroundColor: "#0e0e0e",
   border: "1px solid rgba(255,255,255,0.14)",
   borderRadius: 10,
   fontSize: 12,

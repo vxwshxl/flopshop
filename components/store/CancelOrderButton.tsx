@@ -3,8 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { Button } from "@/components/store/ui/button";
+import { Modal } from "@/components/store/ui/modal";
 import { cancelMyOrderAction } from "@/app/(store)/orders/actions";
 
 export function CancelOrderButton({ orderId }: { orderId: string }) {
@@ -32,10 +32,10 @@ export function CancelOrderButton({ orderId }: { orderId: string }) {
       </Button>
 
       <Modal open={open} onClose={() => setOpen(false)} title="Cancel this order?">
-        <p className="mb-4 text-sm text-fg">
+        <p className="mb-4 text-sm text-stone-600 dark:text-white/70">
           This will cancel your order and release the items back to stock. This can&apos;t be undone.
         </p>
-        <div className="btn-row">
+        <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={() => setOpen(false)} disabled={pending}>
             Keep order
           </Button>

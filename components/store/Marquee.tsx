@@ -5,21 +5,24 @@ const ITEMS = [
   "Midnight cravings, delivered",
 ];
 
-/**
- * The shop's promises in one quiet line. It used to scroll forever; a still
- * line reads faster and doesn't pull the eye away from the products.
- */
 export function Marquee() {
+  // Two identical tracks for a seamless -50% loop.
+  const row = (
+    <div className="marquee-track">
+      {[...ITEMS, ...ITEMS, ...ITEMS, ...ITEMS].map((t, i) => (
+        <span key={i} className="mx-8 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/70">
+          {t}
+        </span>
+      ))}
+    </div>
+  );
+
   return (
-    <div className="no-scrollbar overflow-x-auto border-b border-line bg-surface-2">
-      <p className="mx-auto flex w-max items-center gap-3 px-4 py-2 text-xs text-fg-2">
-        {ITEMS.map((t, i) => (
-          <span key={t} className="flex items-center gap-3 whitespace-nowrap">
-            {i > 0 && <span aria-hidden className="size-1 rounded-full bg-fg-3" />}
-            {t}
-          </span>
-        ))}
-      </p>
+    <div className="overflow-hidden border-b border-white/10 bg-black py-2.5">
+      <div className="flex w-max">
+        {row}
+        {row}
+      </div>
     </div>
   );
 }

@@ -28,9 +28,9 @@ export function Brand({
           <Image src="/FlopShop.webp" alt="FlopShop logo" fill sizes="36px" className="object-cover" priority />
         </span>
       )}
-      <span className={cn("truncate text-lg font-medium", textClassName)}>
-        <span className="text-accent">Flop</span>
-        <span className="text-fg">Shop</span>
+      <span className={cn("truncate text-lg font-extrabold tracking-tight", textClassName)}>
+        <span className="text-lime-400">Flop</span>
+        <span className="text-white">Shop</span>
       </span>
     </Link>
   );

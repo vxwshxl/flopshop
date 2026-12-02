@@ -58,10 +58,10 @@ export function WalletTxnList({
       {shown.map((t) => (
         <div key={t.id} className="flex items-center justify-between gap-3 text-sm">
           <div className="min-w-0">
-            <p className="font-medium text-fg">{title(t)}</p>
-            <p className="truncate text-xs text-fg-3">{meta(t)}</p>
+            <p className="font-medium text-stone-800 dark:text-stone-100">{title(t)}</p>
+            <p className="truncate text-xs text-stone-500">{meta(t)}</p>
           </div>
-          <span className={`shrink-0 font-medium ${Number(t.amount) >= 0 ? "text-ok" : "text-fg"}`}>
+          <span className={`shrink-0 font-semibold ${Number(t.amount) >= 0 ? "text-lime-500" : "text-amber-500"}`}>
             {Number(t.amount) >= 0 ? "+" : "−"}
             {formatCurrency(Math.abs(Number(t.amount)), currency)}
           </span>
@@ -71,7 +71,7 @@ export function WalletTxnList({
         <button
           type="button"
           onClick={() => setShowAll((s) => !s)}
-          className="mt-1 text-xs font-medium text-fg-3 hover:text-fg"
+          className="mt-1 text-xs font-medium text-stone-500 hover:text-stone-700 dark:hover:text-stone-300"
         >
           {showAll ? "Show less" : `View all ${transactions.length} transactions`}
         </button>

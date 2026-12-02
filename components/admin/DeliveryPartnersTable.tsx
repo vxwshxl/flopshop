@@ -9,7 +9,7 @@ import { DataTable, type Column } from "@/components/admin/DataTable";
 import { Amount, DefinitionList, Leader, Receipt } from "@/components/admin/kit";
 import { Badge } from "@/components/ui/badge";
 import { byText, byNum } from "@/lib/hooks/useTableControls";
-import { OrderStatusBadge } from "@/components/store/OrderStatusBadge";
+import { OrderStatusBadge } from "@/components/admin/OrderStatusBadge";
 import type { OrderStatus } from "@/lib/types";
 
 export type DeliveryPartnerRow = {

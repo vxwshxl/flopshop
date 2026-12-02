@@ -11,7 +11,7 @@ import {
   setPaymentStatusBulkAction,
   deleteOrderAction,
 } from "@/app/admin/orders/actions";
-import { OrderStatusBadge } from "@/components/store/OrderStatusBadge";
+import { OrderStatusBadge } from "@/components/admin/OrderStatusBadge";
 import { Invoice } from "@/components/Invoice";
 import { PrintPortal } from "@/components/PrintPortal";
 import { Button } from "@/components/ui/button";

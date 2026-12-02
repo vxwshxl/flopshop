@@ -21,7 +21,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
 
   return (
     <SettingsProvider initial={settings}>
-      <div className="flex min-h-screen flex-col bg-surface-2">
+      <div className="flex min-h-screen flex-col bg-black">
         <Marquee />
         <Navbar shopName={settings.shop_name} user={navUser} role={role} />
         <div className="flex-1">{children}</div>

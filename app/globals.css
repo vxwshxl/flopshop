@@ -10,16 +10,17 @@
   --font-mono: var(--font-geist-sans);
 
   /* ── FlopShop interface tokens ──────────────────────────────────────────
-     A graphite ramp for every surface, three text roles, one accent (the
+     Pure black for the page, near-black steps for raised surfaces (told
+     apart by hairlines, not grey fills), three text roles, one accent (the
      FlopShop yellow) and four quiet status tones. Pages use these names —
      bg-surface, text-fg-2, border-line, bg-accent — instead of raw colours,
      so the whole console changes from here. */
-  --color-canvas: #0b0b0c;
-  --color-surface: #131315;
-  --color-surface-2: #1a1a1d;
-  --color-surface-3: #222226;
-  --color-line: rgb(255 255 255 / 0.08);
-  --color-line-2: rgb(255 255 255 / 0.14);
+  --color-canvas: #000000;
+  --color-surface: #070707;
+  --color-surface-2: #0e0e0e;
+  --color-surface-3: #171717;
+  --color-line: rgb(255 255 255 / 0.09);
+  --color-line-2: rgb(255 255 255 / 0.15);
   --color-fg: #ececee;
   --color-fg-2: #a2a2ab;
   --color-fg-3: #6e6e77;

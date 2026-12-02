@@ -4,7 +4,7 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/store/ui/button";
 
 function safeRedirect(raw: string | null) {
   if (!raw) return "/";
@@ -45,8 +45,8 @@ function LoginForm() {
 
   return (
     <div className="text-center">
-      <h1 className="mb-1 text-2xl font-medium text-fg">Welcome to FlopShop</h1>
-      <p className="mb-8 text-sm text-fg-2">
+      <h1 className="mb-1 text-2xl font-bold text-white">Welcome to FlopShop</h1>
+      <p className="mb-8 text-sm text-white/60">
         Sign in with your Google account to order snacks and track deliveries.
       </p>
 
@@ -61,7 +61,7 @@ function LoginForm() {
         Continue with Google
       </Button>
 
-      <p className="mt-6 text-xs text-fg-3">
+      <p className="mt-6 text-xs text-white/40">
         Browsing & pickup don&apos;t need an account — sign in for room delivery and order history.
       </p>
     </div>

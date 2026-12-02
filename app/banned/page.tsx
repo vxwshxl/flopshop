@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 
 export default function BannedPage() {
   return (
-    <div className="grid min-h-screen place-items-center bg-surface-2 px-4">
+    <div className="grid min-h-screen place-items-center bg-black px-4">
       <div className="glass w-full max-w-md rounded-panel px-6 py-12 text-center">
         <div className="mx-auto mb-5 grid h-20 w-20 place-items-center rounded-full bg-danger/12 text-danger">
           <Ban className="h-10 w-10" strokeWidth={2.2} />

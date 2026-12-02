@@ -20,7 +20,7 @@ export function StatusPage({
   action?: ReactNode;
 }) {
   return (
-    <div className="grid min-h-screen place-items-center bg-surface-2 px-4">
+    <div className="grid min-h-screen place-items-center bg-black px-4">
       <div className="glass w-full max-w-md rounded-panel px-6 py-12 text-center">
         <div className="mx-auto mb-5 grid h-20 w-20 place-items-center rounded-full bg-accent/10 text-accent">
           {icon}

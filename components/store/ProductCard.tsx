@@ -2,7 +2,7 @@
 
 import { memo, useState } from "react";
 import Image from "next/image";
-import { Minus, Plus, Package } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import toast from "react-hot-toast";
 import { useCart } from "@/lib/hooks/useCart";
 import { useSettings } from "@/lib/hooks/useSettings";
@@ -33,11 +33,11 @@ export const ProductCard = memo(function ProductCard({
   const outOfStock = product.current_stock <= 0;
 
   return (
-    <div className="glass flex flex-col overflow-hidden rounded-panel transition-colors hover:-translate-y-0.5 hover:shadow-lg">
+    <div className="glass flex flex-col overflow-hidden rounded-2xl transition hover:-translate-y-0.5 hover:shadow-lg">
       <button
         type="button"
         onClick={() => setDetailOpen(true)}
-        className="relative aspect-[4/5] w-full cursor-pointer overflow-hidden text-left bg-surface-2"
+        className="relative aspect-[4/5] w-full cursor-pointer overflow-hidden bg-white/50 text-left dark:bg-white/5"
         aria-label={`View ${product.name} details`}
       >
         {product.image_url ? (
@@ -50,12 +50,12 @@ export const ProductCard = memo(function ProductCard({
           />
         ) : (
           <div className="flex h-full items-center justify-center text-4xl">
-            <Package className="size-8 text-fg-3" />
+            {product.category?.icon ?? "🍫"}
           </div>
         )}
         {outOfStock && (
-          <div className="absolute inset-0 flex items-center justify-center bg-stone-950/70">
-            <span className="rounded-full bg-danger/15 px-3 py-1 text-xs font-medium text-fg">
+          <div className="absolute inset-0 flex items-center justify-center bg-white/75 dark:bg-stone-950/70">
+            <span className="rounded-full bg-red-600 px-3 py-1 text-xs font-semibold text-white">
               Out of Stock
             </span>
           </div>
@@ -73,50 +73,50 @@ export const ProductCard = memo(function ProductCard({
         <button
           type="button"
           onClick={() => setDetailOpen(true)}
-          className="line-clamp-2 text-left text-xs font-medium text-fg transition-colors hover:text-lime-400"
+          className="line-clamp-2 text-left text-xs font-semibold uppercase tracking-wide text-white transition hover:text-lime-400"
         >
           {product.name}
         </button>
         {product.description && (
-          <p className="mt-0.5 line-clamp-1 text-xs text-fg-2">{product.description}</p>
+          <p className="mt-0.5 line-clamp-1 text-xs text-stone-500 dark:text-stone-400">{product.description}</p>
         )}
         <div className="mt-auto flex items-center justify-between pt-3">
-          <span className="text-base font-medium text-fg">
+          <span className="text-base font-extrabold text-stone-950 dark:text-white">
             {formatCurrency(product.selling_price, currency)}
           </span>
 
           {outOfStock ? (
             <button
               disabled
-              className="cursor-not-allowed rounded-full border px-4 py-1.5 text-xs font-medium border-line-2 text-fg-3"
+              className="cursor-not-allowed rounded-full border border-stone-200 px-4 py-1.5 text-xs font-bold text-stone-300 dark:border-stone-700 dark:text-stone-600"
             >
-              Add
+              ADD
             </button>
           ) : qty === 0 ? (
             <button
               onClick={() => {
-                if (!isOpen) return toast.error("The shop is closed right now");
+                if (!isOpen) return toast.error("The shop is currently closed.");
                 addItem(product);
               }}
-              className={`rounded-full px-5 py-1.5 text-[13px] font-semibold transition-[background-color,transform] active:scale-95 ${
-                isOpen ? "bg-accent text-accent-ink hover:bg-accent-hover" : "bg-surface-2 text-fg-3 cursor-not-allowed"
+              className={`rounded-full px-5 py-1.5 text-xs font-extrabold shadow-sm ring-1 ring-black/5 transition active:scale-95 ${
+                isOpen ? "bg-lime-400 text-stone-900 hover:bg-lime-300" : "bg-white/5 text-white/30 cursor-not-allowed"
               }`}
             >
-              Add
+              ADD
             </button>
           ) : (
-            <div className="glass-lens flex items-center gap-1 rounded-full text-black">
+            <div className="glass-lens flex items-center gap-1 rounded-full text-stone-900">
               <button
                 onClick={() => decrement(product.id)}
-                className="grid h-8 w-8 place-items-center rounded-full transition-colors hover:text-black/60"
+                className="grid h-8 w-8 place-items-center rounded-full transition hover:text-lime-700"
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
-              <span className="min-w-5 text-center text-sm font-medium">{qty}</span>
+              <span className="min-w-5 text-center text-sm font-extrabold">{qty}</span>
               <button
                 onClick={() => increment(product.id)}
                 disabled={qty >= product.current_stock}
-                className="grid h-8 w-8 place-items-center rounded-full transition-colors hover:text-black/60 disabled:opacity-40"
+                className="grid h-8 w-8 place-items-center rounded-full transition hover:text-lime-700 disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>

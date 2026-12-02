@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile, getSettings } from "@/lib/supabase/queries";
-import { OrderStatusBadge } from "@/components/store/OrderStatusBadge";
+import { OrderStatusBadge } from "@/components/admin/OrderStatusBadge";
 import { formatCurrency, formatDateTime } from "@/lib/utils/formatters";
 import type { Order } from "@/lib/types";
 

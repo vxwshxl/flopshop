@@ -1,7 +1,7 @@
 "use client";
 
 import { MapPin, Phone, Package, Wallet } from "lucide-react";
-import { OrderStatusBadge } from "@/components/store/OrderStatusBadge";
+import { OrderStatusBadge } from "@/components/admin/OrderStatusBadge";
 import { DeliveryActions } from "./DeliveryActions";
 import { formatCurrency, formatTime } from "@/lib/utils/formatters";
 import type { Order } from "@/lib/types";
