@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
+import { perfFetch } from "@/lib/supabase/perf";
 import { cookies } from "next/headers";
 
 /**
@@ -18,6 +19,7 @@ export const createClient = cache(async () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      global: perfFetch ? { fetch: perfFetch } : undefined,
       cookies: {
         getAll() {
           return cookieStore.getAll();
@@ -46,6 +48,7 @@ export function createAdminClient() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
     {
+      global: perfFetch ? { fetch: perfFetch } : undefined,
       cookies: { getAll: () => [], setAll: () => {} },
     }
   );
