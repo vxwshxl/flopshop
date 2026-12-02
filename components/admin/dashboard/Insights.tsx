@@ -203,6 +203,7 @@ function SliceBody({ d, currency, category, onNavigate }: { d: SliceDetail; curr
         title="What sold"
         aside={
           <Segmented
+            fill="never"
             size="sm"
             value={sort}
             onChange={setSort}
@@ -406,6 +407,7 @@ function LowBody({ rows, currency, onNavigate }: { rows: LowStockRow[]; currency
         title="Products"
         aside={
           <Segmented
+            fill="never"
             size="sm"
             value={view}
             onChange={setView}

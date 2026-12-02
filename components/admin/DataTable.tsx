@@ -593,18 +593,26 @@ export function Segmented<V extends string>({
   options,
   className,
   size = "md",
+  fill = "mobile",
 }: {
   value: V;
   onChange: (v: V) => void;
   options: { value: V; label: React.ReactNode; count?: number }[];
   className?: string;
   size?: "sm" | "md";
+  /**
+   * How the control takes the row. "mobile" (default): on phones it spans the
+   * full width and its options share it equally; from `sm` up it's compact.
+   * "always" spans at every size; "never" stays compact (tight headers).
+   */
+  fill?: "mobile" | "always" | "never";
 }) {
   return (
     <div
       role="tablist"
       className={cn(
-        "no-scrollbar inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-control border border-line bg-surface-2 p-0.5",
+        "no-scrollbar max-w-full items-center gap-0.5 overflow-x-auto rounded-control border border-line bg-surface-2 p-0.5",
+        fill === "never" ? "inline-flex" : fill === "always" ? "flex w-full" : "flex w-full sm:inline-flex sm:w-auto",
         className
       )}
     >
@@ -618,7 +626,9 @@ export function Segmented<V extends string>({
             aria-selected={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              "focus-ring inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[6px] px-2.5 transition-colors",
+              "focus-ring inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] px-2.5 transition-colors",
+              // Equal shares of the row when it spans; they still scroll if they can't fit.
+              fill === "always" ? "flex-1 basis-0" : fill === "mobile" && "flex-1 basis-0 sm:flex-none sm:basis-auto",
               size === "sm" ? "h-7 text-xs" : "h-8 text-[13px]",
               active ? "bg-surface-3 text-fg shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]" : "text-fg-2 hover:text-fg"
             )}
