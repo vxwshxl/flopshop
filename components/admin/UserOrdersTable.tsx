@@ -6,11 +6,8 @@ import { Amount } from "@/components/admin/kit";
 import { DataTable, type Column } from "@/components/admin/DataTable";
 import { byDate, byNum } from "@/lib/hooks/useTableControls";
 import { formatDateTime, paymentMethodLabel } from "@/lib/utils/formatters";
+import { orderBalance } from "@/lib/utils/orderHelpers";
 import type { Order } from "@/lib/types";
-
-/** Money still owed on an order (paid and cancelled owe nothing). */
-export const orderBalance = (o: Pick<Order, "payment_status" | "status" | "total_amount" | "amount_paid">) =>
-  o.payment_status === "paid" || o.status === "cancelled" ? 0 : Math.max(Number(o.total_amount) - Number(o.amount_paid ?? 0), 0);
 
 /**
  * One person's orders, newest first. `backTo` is the page being viewed, passed

@@ -1,5 +1,5 @@
 import { istDateString } from "@/lib/utils/formatters";
-import type { OrderStatus, OrderType, SettingsMap } from "@/lib/types";
+import type { Order, OrderStatus, OrderType, SettingsMap } from "@/lib/types";
 
 /** Methods an admin can switch an order to. Stored lowercase to match how the
  *  reports bucket income (Cash / UPI / Bank Transfer / Other). */
@@ -144,3 +144,10 @@ export function deliveryFeeFor(settings: SettingsMap, orderType: OrderType, subt
 export function statusDeductsStock(status: OrderStatus): boolean {
   return status !== "pending" && status !== "cancelled";
 }
+
+/** Money still owed on an order (paid and cancelled owe nothing). Lives here, not
+ *  beside UserOrdersTable, because server pages call it too: an export of a
+ *  "use client" file is only a client reference on the server, so calling it there
+ *  throws ("Attempted to call orderBalance() from the server"). */
+export const orderBalance = (o: Pick<Order, "payment_status" | "status" | "total_amount" | "amount_paid">) =>
+  o.payment_status === "paid" || o.status === "cancelled" ? 0 : Math.max(Number(o.total_amount) - Number(o.amount_paid ?? 0), 0);

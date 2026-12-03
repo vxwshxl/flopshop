@@ -4,11 +4,14 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { StatusPage } from "@/components/StatusPage";
+import { reloadIfStaleBuild } from "@/lib/utils/staleBuild";
 
-export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function Error({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
     // Surface the error for logging/observability.
     console.error(error);
+    // A tab still on the previous deploy's JavaScript recovers with one reload.
+    reloadIfStaleBuild(error);
   }, [error]);
 
   return (
@@ -20,7 +23,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
       action={
         <>
           <button
-            onClick={reset}
+            onClick={() => retry()}
             className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-white/90"
           >
             Try again

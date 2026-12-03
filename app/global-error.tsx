@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
+import { reloadIfStaleBuild } from "@/lib/utils/staleBuild";
 
 // global-error replaces the root layout, so it must render its own <html>/<body>.
-export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function GlobalError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
     console.error(error);
+    reloadIfStaleBuild(error);
   }, [error]);
 
   return (
@@ -19,7 +21,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
               A critical error occurred. Please try again.
             </p>
             <button
-              onClick={reset}
+              onClick={() => retry()}
               className="mt-7 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-white/90"
             >
               Try again
