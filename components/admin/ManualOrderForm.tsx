@@ -161,10 +161,9 @@ export function ManualOrderForm({
   const [upiIn, setUpiIn] = useState("");
   const [creditIn, setCreditIn] = useState("");
 
-  // Payment pending: goods handed over but payment not yet collected.
+  // Pay later: goods handed over, payment (or part of it) collected later. The
+  // cash / UPI / wallet fields then hold what's paid now, by each method.
   const [paymentPending, setPaymentPending] = useState(false);
-  // When pending, how much was paid now (blank = nothing upfront).
-  const [paidNow, setPaidNow] = useState("");
 
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
@@ -256,8 +255,12 @@ export function ManualOrderForm({
 
   const totalCollected = cashNum + upiNum + creditNum;
 
+  // On pay later the three fields are what's paid now; the rest is owed.
+  const paidNow = Math.min(totalCollected, total);
+  const leftToCollect = Math.max(total - totalCollected, 0);
+
   // Overpay in cash → park excess in wallet (no change given).
-  const overpay = cashIn.trim() !== "" && cashNum > total - upiNum - creditNum
+  const overpay = !paymentPending && cashIn.trim() !== "" && cashNum > total - upiNum - creditNum
     ? Math.max(cashNum - (total - upiNum - creditNum), 0)
     : 0;
 
@@ -275,6 +278,19 @@ export function ManualOrderForm({
 
   // Credit requires a linked account.
   const creditUsable = !hasCredit || (!!matchedAccount && creditBalance > 0);
+
+  /**
+   * Turning pay later on clears a full-total pre-fill (the Cash/UPI buttons) so
+   * "paid now" starts at nothing; a partial amount already typed is kept.
+   */
+  function togglePayLater(on: boolean) {
+    setPaymentPending(on);
+    if (on && totalCollected >= total) {
+      setCashIn("");
+      setUpiIn("");
+      setCreditIn("");
+    }
+  }
 
   /** Pre-fill one method's field with the full total, zeroing the others. */
   function pickMethod(m: "cash" | "upi" | "credit") {
@@ -324,15 +340,15 @@ export function ManualOrderForm({
                 : { customerId: matchedAccount.id },
             paid_cash: paidCash,
             paid_upi: paidUpi,
-            // Full amount collected (wallet is always debited on the spot).
-            amount_paid: total,
+            // Paid in full: the wallet covers whatever cash/UPI didn't. Pay
+            // later: the wallet pays only what was typed and the rest is owed.
+            ...(paymentPending
+              ? { credit_amount: creditNum, amount_paid: paidNow }
+              : { amount_paid: total }),
           }
         : {}),
-      // Credit orders are always paid on the spot — no pending state.
-      payment_pending: hasCredit ? false : paymentPending,
-      ...(!hasCredit && paymentPending
-        ? { amount_paid: Math.min(Math.max(Number(paidNow) || 0, 0), total) }
-        : {}),
+      payment_pending: paymentPending,
+      ...(!hasCredit && paymentPending ? { amount_paid: paidNow } : {}),
       ...(overpay > 0 ? { overpay_to_wallet: overpay } : {}),
       notes,
     });
@@ -371,14 +387,15 @@ export function ManualOrderForm({
     setUpiIn("");
     setCreditIn("");
     setPaymentPending(false);
-    setPaidNow("");
     setNotes("");
     setOrderType("pickup");
 
     const creditDeducted = creditNum;
     toast.success(
       `Order ${res.order.order_number} completed` +
-        (paymentPending && !hasCredit ? " · payment pending" : "") +
+        (paymentPending && leftToCollect > 0
+          ? ` · ${formatCurrency(leftToCollect, currency)} to collect`
+          : "") +
         (creditDeducted > 0 ? ` · ${formatCurrency(creditDeducted, currency)} deducted from wallet` : "") +
         (overpay > 0 ? ` · ${formatCurrency(overpay, currency)} added to wallet` : "")
     );
@@ -627,17 +644,19 @@ export function ManualOrderForm({
   const paymentSection = (
     <section className={cn(box, "flex flex-col gap-4")}>
       <div className="flex items-center justify-between gap-3">
-        <h3 className={sectionTitle}>Payment</h3>
-        <Segmented
-          size="sm"
-          value={hasCredit ? "credit" : hasUpi && !hasCash ? "upi" : hasCash && !hasUpi ? "cash" : ("" as "cash")}
-          onChange={(m) => pickMethod(m)}
-          options={[
-            { value: "cash", label: "Cash" },
-            { value: "upi", label: "UPI" },
-            ...(matchedAccount && creditBalance > 0 ? [{ value: "credit" as const, label: "Wallet" }] : []),
-          ]}
-        />
+        <h3 className={sectionTitle}>{paymentPending ? "Paid now" : "Payment"}</h3>
+        {!paymentPending && (
+          <Segmented
+            size="sm"
+            value={hasCredit ? "credit" : hasUpi && !hasCash ? "upi" : hasCash && !hasUpi ? "cash" : ("" as "cash")}
+            onChange={(m) => pickMethod(m)}
+            options={[
+              { value: "cash", label: "Cash" },
+              { value: "upi", label: "UPI" },
+              ...(matchedAccount && creditBalance > 0 ? [{ value: "credit" as const, label: "Wallet" }] : []),
+            ]}
+          />
+        )}
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Field label={`Cash (${currency})`}>
@@ -648,7 +667,7 @@ export function ManualOrderForm({
             step="0.01"
             value={cashIn}
             onChange={(e) => setCashIn(e.target.value)}
-            placeholder={hasCash || (!hasUpi && !hasCredit) ? `${total}` : "0"}
+            placeholder={!paymentPending && (hasCash || (!hasUpi && !hasCredit)) ? `${total}` : "0"}
           />
         </Field>
         <Field label={`UPI (${currency})`}>
@@ -673,7 +692,19 @@ export function ManualOrderForm({
         </Field>
       </div>
 
-      {(hasCash || hasUpi || hasCredit) && (
+      {paymentPending ? (
+        <p className="font-mono text-xs text-fg-3">
+          {[hasCash && `cash ${formatCurrency(cashNum, currency)}`, hasUpi && `UPI ${formatCurrency(upiNum, currency)}`, hasCredit && `wallet ${formatCurrency(creditNum, currency)}`]
+            .filter(Boolean)
+            .join(" + ") || "Nothing"}{" "}
+          paid now ·{" "}
+          {leftToCollect > 0 ? (
+            <span className="text-warn">{formatCurrency(leftToCollect, currency)} left to collect</span>
+          ) : (
+            <span className="text-ok">paid in full</span>
+          )}
+        </p>
+      ) : (hasCash || hasUpi || hasCredit) && (
         <p className="font-mono text-xs text-fg-3">
           {[hasCash && `cash ${formatCurrency(cashNum, currency)}`, hasUpi && `UPI ${formatCurrency(upiNum, currency)}`, hasCredit && `wallet ${formatCurrency(creditNum, currency)}`]
             .filter(Boolean)
@@ -684,28 +715,22 @@ export function ManualOrderForm({
         </p>
       )}
 
-      {!hasCredit && (
-        <label className="flex cursor-pointer items-start gap-3 rounded-card border border-line px-3 py-2.5">
-          <input
-            type="checkbox"
-            checked={paymentPending}
-            onChange={(e) => setPaymentPending(e.target.checked)}
-            className="mt-0.5 size-4 accent-[#f5c518]"
-          />
-          <span className="text-sm text-fg">
-            Pay later
-            <span className="mt-0.5 block text-xs text-fg-3">Hand over the goods now and collect later. It shows under To collect until marked paid</span>
+      <label className="flex cursor-pointer items-start gap-3 rounded-card border border-line px-3 py-2.5">
+        <input
+          type="checkbox"
+          checked={paymentPending}
+          onChange={(e) => togglePayLater(e.target.checked)}
+          className="mt-0.5 size-4 accent-[#f5c518]"
+        />
+        <span className="text-sm text-fg">
+          Pay later
+          <span className="mt-0.5 block text-xs text-fg-3">
+            {paymentPending
+              ? "Enter above what's paid now by cash, UPI or wallet. The rest shows under To collect until marked paid"
+              : "Hand over the goods now and collect later. It shows under To collect until marked paid"}
           </span>
-        </label>
-      )}
-      {!hasCredit && paymentPending && (
-        <Field
-          label={`Paid now (${currency})`}
-          hint={`${formatCurrency(Math.max(total - (Number(paidNow) || 0), 0), currency)} left to collect`}
-        >
-          <Input type="number" inputMode="decimal" min="0" max={total} step="0.01" value={paidNow} onChange={(e) => setPaidNow(e.target.value)} placeholder="0" />
-        </Field>
-      )}
+        </span>
+      </label>
 
       <Field label="Note">
         <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={1} className="min-h-9" placeholder="Optional" />

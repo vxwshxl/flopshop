@@ -1302,9 +1302,10 @@ export async function createManualOrderAction(
     // collected at the counter — but maybe not in full, so honor the amount the
     // form says was actually paid (defaults to the whole total when unspecified).
     // The wallet portion is always collected, so never record less than that.
-    const walletPaid = Math.max(
-      total - Number(res.order.paid_cash ?? 0) - Number(res.order.paid_upi ?? 0),
-      0
+    // On a pay-later order the wallet paid only `credit_amount`, not the rest.
+    const walletPaid = Math.min(
+      Math.max(total - Number(res.order.paid_cash ?? 0) - Number(res.order.paid_upi ?? 0), 0),
+      orderInput.credit_amount != null ? Math.max(Number(orderInput.credit_amount) || 0, 0) : Infinity
     );
     const paid = Math.min(Math.max(amount_paid != null ? Number(amount_paid) : total, walletPaid), total);
     const status: PaymentStatus = paid >= total ? "paid" : paid > 0 ? "partial" : "pending";

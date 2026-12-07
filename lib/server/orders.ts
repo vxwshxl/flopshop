@@ -86,6 +86,12 @@ export interface CreateOrderInput {
    * user's wallet (`user_id`); manual orders pass a walk-in customer's wallet.
    */
   credit_owner?: WalletOwner;
+  /**
+   * Caps the wallet charge of a credit order. Without it the wallet covers
+   * everything cash/UPI didn't; a pay-later walk-in sets it to what the wallet
+   * pays now, leaving the rest owed on the order.
+   */
+  credit_amount?: number;
 }
 
 export interface CreateOrderResult {
@@ -162,7 +168,10 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
       : null;
   const creditCharge =
     input.payment_method === "credit"
-      ? Math.max(total_amount - Number(input.paid_cash ?? 0) - Number(input.paid_upi ?? 0), 0)
+      ? Math.min(
+          Math.max(total_amount - Number(input.paid_cash ?? 0) - Number(input.paid_upi ?? 0), 0),
+          input.credit_amount != null ? Math.max(Number(input.credit_amount) || 0, 0) : Infinity
+        )
       : 0;
   if (input.payment_method === "credit") {
     if (!creditOwner) return { ok: false, error: "No account to charge credit to." };
