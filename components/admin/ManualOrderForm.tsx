@@ -48,6 +48,43 @@ type Account = {
   email: string | null;
 };
 
+/**
+ * The order being typed, kept on this device so closing the sheet (to check the
+ * Orders list), leaving the page or a reload doesn't throw it away. Cleared once
+ * the order is completed or the admin starts over.
+ */
+const DRAFT_KEY = "flopshop:new-order-draft:v1";
+/** A basket older than this is from an earlier shift, not the sale in hand. */
+const DRAFT_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+interface Draft {
+  savedAt: number;
+  lines: { id: string; quantity: number; unitPrice: number }[];
+  customer: { name: string; phone: string; room: string };
+  picked: { id: string; kind: Account["kind"] } | null;
+  orderType: OrderType;
+  cashIn: string;
+  upiIn: string;
+  creditIn: string;
+  paymentPending: boolean;
+  notes: string;
+}
+
+function readDraft(): Draft | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw) as Draft;
+    if (!d || typeof d.savedAt !== "number" || Date.now() - d.savedAt > DRAFT_MAX_AGE_MS) {
+      localStorage.removeItem(DRAFT_KEY);
+      return null;
+    }
+    return d;
+  } catch {
+    return null;
+  }
+}
+
 function formatRoom(block: string | null, room: string | null): string {
   if (block && room) return `${block}, Rm ${room}`;
   return room ?? "";
@@ -304,6 +341,98 @@ export function ManualOrderForm({
     }
   }
 
+  // ── Draft ────────────────────────────────────────────────────────────────────
+  // Restore once on mount (after hydration, so server and client first renders
+  // match), then mirror every change back. `restored` holds saving off until
+  // the restore has committed, so the empty initial form never overwrites it.
+  const restored = useRef(false);
+  useEffect(() => {
+    const d = readDraft();
+    if (d) {
+      const byId = new Map(products.map((p) => [p.id, p]));
+      const restoredLines: Line[] = [];
+      for (const l of d.lines ?? []) {
+        const product = byId.get(l.id);
+        // Sold out or removed since — drop it rather than book stock we lack.
+        if (!product || product.current_stock <= 0) continue;
+        restoredLines.push({
+          product,
+          quantity: Math.max(1, Math.min(Math.floor(l.quantity) || 1, product.current_stock)),
+          unitPrice: Math.max(Number(l.unitPrice) || 0, 0),
+        });
+      }
+      /* eslint-disable react-hooks/set-state-in-effect -- one-time restore after mount */
+      setLines(restoredLines);
+      setCustomer(d.customer ?? { name: "", phone: "", room: "" });
+      setPicked(d.picked ? accounts.find((a) => a.id === d.picked!.id && a.kind === d.picked!.kind) ?? null : null);
+      setOrderType(d.orderType === "delivery" ? "delivery" : "pickup");
+      setCashIn(d.cashIn ?? "");
+      setUpiIn(d.upiIn ?? "");
+      setCreditIn(d.creditIn ?? "");
+      setPaymentPending(!!d.paymentPending);
+      setNotes(d.notes ?? "");
+      /* eslint-enable react-hooks/set-state-in-effect */
+    }
+    const id = requestAnimationFrame(() => {
+      restored.current = true;
+    });
+    return () => cancelAnimationFrame(id);
+    // Restore only once: later product/account refreshes must not rewind edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const draftEmpty =
+    lines.length === 0 &&
+    !customer.name.trim() &&
+    !customer.phone.trim() &&
+    !customer.room.trim() &&
+    !cashIn &&
+    !upiIn &&
+    !creditIn &&
+    !paymentPending &&
+    !notes.trim() &&
+    orderType === "pickup";
+
+  useEffect(() => {
+    if (!restored.current) return;
+    try {
+      if (draftEmpty) {
+        localStorage.removeItem(DRAFT_KEY);
+        return;
+      }
+      const draft: Draft = {
+        savedAt: Date.now(),
+        lines: lines.map((l) => ({ id: l.product.id, quantity: l.quantity, unitPrice: l.unitPrice })),
+        customer,
+        picked: picked ? { id: picked.id, kind: picked.kind } : null,
+        orderType,
+        cashIn,
+        upiIn,
+        creditIn,
+        paymentPending,
+        notes,
+      };
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    } catch {
+      /* storage full or unavailable — the form still works, just unsaved */
+    }
+  }, [draftEmpty, lines, customer, picked, orderType, cashIn, upiIn, creditIn, paymentPending, notes]);
+
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  function resetForm() {
+    setLines([]);
+    setQuery("");
+    setCustomer({ name: "", phone: "", room: "" });
+    setPicked(null);
+    setCashIn("");
+    setUpiIn("");
+    setCreditIn("");
+    setPaymentPending(false);
+    setNotes("");
+    setOrderType("pickup");
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!lines.length) return toast.error("Add at least one product");
@@ -378,17 +507,8 @@ export function ManualOrderForm({
     setDuplicate(null);
     pending.current = null;
 
-    // Reset all fields.
-    setLines([]);
-    setQuery("");
-    setCustomer({ name: "", phone: "", room: "" });
-    setPicked(null);
-    setCashIn("");
-    setUpiIn("");
-    setCreditIn("");
-    setPaymentPending(false);
-    setNotes("");
-    setOrderType("pickup");
+    // Reset all fields (this also clears the saved draft).
+    resetForm();
 
     const creditDeducted = creditNum;
     toast.success(
@@ -755,6 +875,11 @@ export function ManualOrderForm({
       <Button type="submit" size="lg" loading={saving} disabled={!creditUsable || lines.length === 0} className="w-full">
         {lines.length === 0 ? "Add items to continue" : `Complete order · ${formatCurrency(total, currency)}`}
       </Button>
+      {!draftEmpty && (
+        <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmReset(true)} disabled={saving} className="self-center">
+          Start over
+        </Button>
+      )}
     </div>
   );
 
@@ -784,6 +909,11 @@ export function ManualOrderForm({
                 <p className="text-xs text-fg-3">{lines.length} item{lines.length === 1 ? "" : "s"}{orderType === "delivery" ? ` · delivery ${formatCurrency(fee, currency)}` : ""}</p>
                 <Amount value={total} currency={currency} className="text-lg text-fg" />
               </div>
+              {!draftEmpty && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmReset(true)} disabled={saving}>
+                  Start over
+                </Button>
+              )}
               <Button type="submit" size="lg" loading={saving} disabled={!creditUsable || lines.length === 0}>
                 Complete order
               </Button>
@@ -802,6 +932,20 @@ export function ManualOrderForm({
           </div>
         </>
       )}
+
+      <ConfirmDialog
+        open={confirmReset}
+        title="Start a new order?"
+        description="This clears the customer, items and payment you've entered so far."
+        confirmLabel="Clear form"
+        cancelLabel="Keep editing"
+        destructive
+        onCancel={() => setConfirmReset(false)}
+        onConfirm={() => {
+          setConfirmReset(false);
+          resetForm();
+        }}
+      />
 
       <ConfirmDialog
         open={!!duplicate}
