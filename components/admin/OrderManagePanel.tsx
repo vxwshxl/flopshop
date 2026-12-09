@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/utils/formatters";
 import { Input, Select } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { ToggleGroup } from "@/components/ui/toggle-group";
 import { adminSettableStatuses, statusLabel, nextStatuses } from "@/lib/utils/orderHelpers";
 import type { Order, OrderStatus, OrderType, Profile } from "@/lib/types";
 
@@ -38,6 +39,8 @@ export function OrderManagePanel({
   deliveryPeople,
   hasWalletOwner = false,
   walletBalance = 0,
+  orderWalletNet = 0,
+  orderLegacyDebit = 0,
 }: {
   order: Order;
   deliveryPeople: Pick<Profile, "id" | "full_name">[];
@@ -45,6 +48,10 @@ export function OrderManagePanel({
   hasWalletOwner?: boolean;
   /** That customer's current balance (negative = they owe the shop). */
   walletBalance?: number;
+  /** What this order already moved on that wallet (+ credit kept, − owed). */
+  orderWalletNet?: number;
+  /** A legacy store-credit charge still standing for this order (negative). */
+  orderLegacyDebit?: number;
 }) {
   const [pending, startTransition] = useTransition();
   const [showOtpModal, setShowOtpModal] = useState(false);
@@ -53,6 +60,8 @@ export function OrderManagePanel({
   const [cancelReason, setCancelReason] = useState("");
   const [statusTarget, setStatusTarget] = useState<OrderStatus | null>(null);
   const [amountPaid, setAmountPaid] = useState(String(order.amount_paid ?? ""));
+  // Cash above what's due went back as change unless the admin keeps it as credit.
+  const [keepChange, setKeepChange] = useState(false);
   const router = useRouter();
 
   // Payment is entered as a cash / UPI / wallet mix, mirroring the manual-order
@@ -164,10 +173,21 @@ export function OrderManagePanel({
   const hasCash = cashNum > 0;
   const hasUpi = upiNum > 0;
   const hasCredit = creditNum > 0;
-  // The wallet is the balancing item, so cash/UPI beyond the total parks there
-  // and anything the legs don't cover comes out of it.
-  const overpay = Math.max(cashNum + upiNum - total, 0);
+  // Cash beyond what UPI left to pay is change: handed back by default, or kept
+  // as store credit when the admin says so. Anything the legs don't cover comes
+  // out of the wallet.
+  const change = Math.max(cashNum - Math.max(total - upiNum, 0), 0);
+  const cashKept = keepChange ? cashNum : cashNum - change;
+  const overpay = keepChange ? change : 0;
   const shortfall = Math.max(total - cashNum - upiNum, 0);
+  // Exactly what saving does to the customer's wallet (mirrors setOrderPaymentAction):
+  // the order's new net replaces what it had moved before, and leaving store
+  // credit returns a legacy charge.
+  const targetNet = cashKept + upiNum - total;
+  const walletMove = hasWalletOwner
+    ? targetNet - orderWalletNet + (initialMethod === "credit" ? -orderLegacyDebit : 0)
+    : 0;
+  const walletAfter = walletBalance + walletMove;
 
   /** Pre-fill one method's field with the full total, zeroing the others. */
   function pickMethod(m: "cash" | "upi" | "credit") {
@@ -192,7 +212,7 @@ export function OrderManagePanel({
       return;
     }
     run(
-      () => setOrderPaymentAction(order.id, { cash: cashNum, upi: upiNum, credit: creditNum }),
+      () => setOrderPaymentAction(order.id, { cash: cashNum, upi: upiNum, credit: creditNum }, { keepChange }),
       "Payment updated"
     );
   }
@@ -394,12 +414,46 @@ export function OrderManagePanel({
                   ({formatCurrency(shortfall)} {hasWalletOwner ? "from wallet" : "short"})
                 </span>
               )}
+              {change > 0 && !keepChange && (
+                <span className="ml-1 text-fg-2">· {formatCurrency(change)} change returned</span>
+              )}
               {overpay > 0 && (
                 <span className="ml-1 text-accent">
                   · {formatCurrency(overpay)} → wallet
                 </span>
               )}
             </div>
+          )}
+
+          {change > 0 && hasWalletOwner && (
+            <div className="mt-3">
+              <p className="mb-1 text-xs text-fg-2">The {formatCurrency(change)} change</p>
+              <ToggleGroup
+                options={[
+                  { value: "returned", label: "Given back" },
+                  { value: "kept", label: "Keep as credit" },
+                ]}
+                value={keepChange ? "kept" : "returned"}
+                onChange={(v) => setKeepChange(v === "kept")}
+              />
+            </div>
+          )}
+
+          {/* What saving does to the wallet, before it happens. */}
+          {hasWalletOwner && (hasCash || hasUpi || hasCredit) && (
+            <p className={`mt-2 text-xs ${Math.abs(walletMove) < 0.005 ? "text-fg-3" : walletMove > 0 ? "text-accent" : "text-warn"}`}>
+              {Math.abs(walletMove) < 0.005
+                ? "Wallet stays the same"
+                : `Wallet ${walletMove > 0 ? "+" : "−"}${formatCurrency(Math.abs(walletMove))} → ${
+                    walletAfter < 0 ? `owes ${formatCurrency(Math.abs(walletAfter))}` : formatCurrency(walletAfter)
+                  }`}
+              {Math.abs(walletMove) >= 0.005 && orderWalletNet < -0.005 && targetNet > orderWalletNet && (
+                <span className="text-fg-3"> · clears the {formatCurrency(Math.abs(orderWalletNet))} owed on this order</span>
+              )}
+              {Math.abs(walletMove) >= 0.005 && orderWalletNet > 0.005 && targetNet < orderWalletNet && (
+                <span className="text-fg-3"> · takes back the {formatCurrency(orderWalletNet)} credit this order gave</span>
+              )}
+            </p>
           )}
 
           <Button size="sm" className="mt-3 w-full" disabled={pending} onClick={savePayment}>

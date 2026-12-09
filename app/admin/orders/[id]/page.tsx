@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getSettings } from "@/lib/supabase/queries";
 import { Page, PageHeader, Panel, DefinitionList, Leader, Receipt, Amount } from "@/components/admin/kit";
 import { OrderManagePanel } from "@/components/admin/OrderManagePanel";
+import { orderAdjustmentNet, orderLegacyCharge } from "@/lib/server/wallet";
 import { OrderCustomerEdit } from "@/components/admin/OrderCustomerEdit";
 import { OrderItemsEdit } from "@/components/admin/OrderItemsEdit";
 import { OrderStatusBadge } from "@/components/admin/OrderStatusBadge";
@@ -41,7 +42,7 @@ export default async function AdminOrderDetail({
   // Wallet the payment panel can charge credit to. Signed-up users own theirs
   // directly; a walk-in's is found by the name on the order, the same way the
   // server actions resolve it.
-  const walletQuery = supabase.from("wallets").select("balance");
+  const walletQuery = supabase.from("wallets").select("id, balance");
   const { data: walletRow } = order.user_id
     ? await walletQuery.eq("profile_id", order.user_id).maybeSingle()
     : await (async () => {
@@ -50,12 +51,18 @@ export default async function AdminOrderDetail({
         const { data: c } = await supabase.from("customers").select("id").ilike("name", name).limit(1);
         const customerId = c?.[0]?.id;
         if (!customerId) return { data: null };
-        return supabase.from("wallets").select("balance").eq("customer_id", customerId).maybeSingle();
+        return supabase.from("wallets").select("id, balance").eq("customer_id", customerId).maybeSingle();
       })();
   // A wallet row may not exist yet — it's created on first charge, so having a
   // customer at all is what decides whether credit is offered.
   const hasWalletOwner = !!order.user_id || !!order.customer_name?.trim();
   const walletBalance = walletRow ? Number(walletRow.balance) : 0;
+  // What this order already moved on that wallet, so the payment panel can show
+  // exactly what saving will change.
+  const [orderWalletNet, orderLegacyDebit] = await Promise.all([
+    walletRow ? orderAdjustmentNet(walletRow.id, order.id) : Promise.resolve(0),
+    orderLegacyCharge(order.id),
+  ]);
 
   const due = Math.max(Number(order.total_amount) - Number(order.amount_paid ?? 0), 0);
 
@@ -140,6 +147,8 @@ export default async function AdminOrderDetail({
             deliveryPeople={(people as Pick<Profile, "id" | "full_name">[]) ?? []}
             hasWalletOwner={hasWalletOwner}
             walletBalance={walletBalance}
+            orderWalletNet={orderWalletNet}
+            orderLegacyDebit={orderLegacyDebit}
           />
         </div>
       </div>

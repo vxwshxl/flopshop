@@ -39,6 +39,13 @@ function meta(t: WalletTransactionView): string {
   return parts.join(" · ");
 }
 
+/** The wallet's balance right after this entry; below zero the customer owes the shop. */
+function balanceLabel(balance: number, currency: string): string {
+  return balance < 0
+    ? `Bal. −${formatCurrency(Math.abs(balance), currency)} owed`
+    : `Bal. ${formatCurrency(balance, currency)}`;
+}
+
 /** Enriched wallet history with a "view all" expander. Shared by admin + store. */
 export function WalletTxnList({
   transactions,
@@ -61,10 +68,13 @@ export function WalletTxnList({
             <p className="font-medium text-stone-800 dark:text-stone-100">{title(t)}</p>
             <p className="truncate text-xs text-stone-500">{meta(t)}</p>
           </div>
-          <span className={`shrink-0 font-semibold ${Number(t.amount) >= 0 ? "text-lime-500" : "text-amber-500"}`}>
-            {Number(t.amount) >= 0 ? "+" : "−"}
-            {formatCurrency(Math.abs(Number(t.amount)), currency)}
-          </span>
+          <div className="shrink-0 text-right">
+            <p className={`font-semibold tabular-nums ${Number(t.amount) >= 0 ? "text-lime-500" : "text-amber-500"}`}>
+              {Number(t.amount) >= 0 ? "+" : "−"}
+              {formatCurrency(Math.abs(Number(t.amount)), currency)}
+            </p>
+            {t.balance_after != null && <p className="text-xs tabular-nums text-stone-500">{balanceLabel(Number(t.balance_after), currency)}</p>}
+          </div>
         </div>
       ))}
       {transactions.length > initial && (

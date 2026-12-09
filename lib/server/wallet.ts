@@ -151,7 +151,8 @@ export async function reconcileOrderAdjustment(params: {
   orderId: string;
   targetNet: number;
   actorId?: string | null;
-  note?: string | null;
+  /** Ledger note; a function gets the move and what this order had already moved. */
+  note?: string | null | ((move: { delta: number; applied: number }) => string);
 }): Promise<AdjustResult | { ok: true; balance: number; skipped: true }> {
   const walletId = await getOrCreateWalletId(params.owner);
   if (!walletId) return { ok: false, error: "Could not resolve wallet." };
@@ -174,9 +175,39 @@ export async function reconcileOrderAdjustment(params: {
     type: "adjustment",
     orderId: params.orderId,
     actorId: params.actorId,
-    note: params.note ?? "Order payment reconciliation",
+    note:
+      typeof params.note === "function"
+        ? params.note({ delta, applied })
+        : params.note ?? "Order payment reconciliation",
     allowNegative: true,
   });
+}
+
+/** What this order has already moved on a wallet through settlement entries
+ *  (type `adjustment`): + credit parked, − debt owed. */
+export async function orderAdjustmentNet(walletId: string, orderId: string): Promise<number> {
+  const { data } = await createAdminClient()
+    .from("wallet_transactions")
+    .select("amount")
+    .eq("wallet_id", walletId)
+    .eq("order_id", orderId)
+    .eq("type", "adjustment");
+  return ((data as { amount: number }[] | null) ?? []).reduce((s, t) => s + Number(t.amount), 0);
+}
+
+/**
+ * The legacy `order_payment` debit still standing for an order (negative), or 0
+ * when there is none or it was already refunded.
+ */
+export async function orderLegacyCharge(orderId: string): Promise<number> {
+  const { data } = await createAdminClient()
+    .from("wallet_transactions")
+    .select("amount, type")
+    .eq("order_id", orderId)
+    .in("type", ["order_payment", "refund"]);
+  const rows = (data as { amount: number; type: string }[] | null) ?? [];
+  if (rows.some((r) => r.type === "refund")) return 0;
+  return rows.filter((r) => r.type === "order_payment").reduce((s, r) => s + Number(r.amount), 0);
 }
 
 /**

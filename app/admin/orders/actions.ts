@@ -1,5 +1,6 @@
 "use server";
 
+import { paidByLabel, settlementNote } from "@/lib/utils/settlement";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -843,7 +844,8 @@ export async function setPaymentStatusBulkAction(orderIds: string[], status: Pay
  */
 export async function setOrderPaymentAction(
   orderId: string,
-  legs: { cash?: number; upi?: number; credit?: number }
+  legs: { cash?: number; upi?: number; credit?: number },
+  opts?: { keepChange?: boolean }
 ) {
   const actor = await requireRole(["admin"]);
   if (!actor) return { ok: false, error: "Not authorized." };
@@ -857,9 +859,13 @@ export async function setOrderPaymentAction(
   if (!order) return { ok: false, error: "Order not found." };
 
   const total = Number(order.total_amount);
-  const cash = Math.max(Number(legs.cash) || 0, 0);
+  const cashHanded = Math.max(Number(legs.cash) || 0, 0);
   const upi = Math.max(Number(legs.upi) || 0, 0);
   const typedCredit = Math.max(Number(legs.credit) || 0, 0);
+  // "Cash received" is what the customer handed over. Anything above what the
+  // cash had to cover went back as change, unless the admin chose to keep it
+  // as store credit, so it never turns into credit by accident.
+  const cash = opts?.keepChange ? cashHanded : Math.min(cashHanded, Math.max(total - upi, 0));
   const collected = cash + upi;
 
   const method: PaymentMethod =
@@ -885,10 +891,14 @@ export async function setOrderPaymentAction(
       orderId,
       targetNet: gap,
       actorId: actor.id,
-      note:
-        gap >= 0
-          ? `Order ${order.order_number}: ₹${gap.toFixed(2)} kept as credit`
-          : `Order ${order.order_number}: ₹${(-gap).toFixed(2)} paid from store credit`,
+      note: ({ applied }) =>
+        settlementNote({
+          orderNumber: order.order_number,
+          paidBy: paidByLabel({ cash, upi }),
+          target: gap,
+          applied,
+          debit: "paid from store credit",
+        }),
     });
     if (!rec.ok) return { ok: false, error: rec.error };
   }
@@ -942,7 +952,8 @@ export async function setAmountPaidAction(orderId: string, amount: number) {
 
   const total = Number(order.total_amount);
   const typed = Math.max(Number(amount) || 0, 0);
-  const isCredit = (order.payment_method ?? "").toLowerCase() === "credit";
+  const method = (order.payment_method ?? "").toLowerCase();
+  const isCredit = method === "credit";
   const owner = isCredit ? null : await resolveOrderWalletOwner(order);
 
   // No customer wallet (or a credit order): keep the old order-level partial.
@@ -964,10 +975,14 @@ export async function setAmountPaidAction(orderId: string, amount: number) {
     orderId,
     targetNet: typed - total,
     actorId: actor.id,
-    note:
-      typed >= total
-        ? `Order ${order.order_number}: ₹${(typed - total).toFixed(2)} change kept as credit`
-        : `Order ${order.order_number}: ₹${(total - typed).toFixed(2)} owed by customer`,
+    note: ({ applied }) =>
+      settlementNote({
+        orderNumber: order.order_number,
+        paidBy: typed > 0 ? paidByLabel(method === "upi" ? { upi: typed } : method === "cash" ? { cash: typed } : { other: typed }) : null,
+        target: typed - total,
+        applied,
+        debit: "owed by customer",
+      }),
   });
   if (!rec.ok) return { ok: false, error: rec.error };
 
