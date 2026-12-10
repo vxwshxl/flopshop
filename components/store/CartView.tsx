@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { canOptimize } from "@/lib/utils/image";
 import Link from "next/link";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -75,7 +76,7 @@ export function CartView({ settings }: { settings: SettingsMap }) {
           <div key={item.id} className="flex items-center gap-3 rounded-lg border border-black/10 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-stone-900">
             <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-stone-50 dark:bg-stone-800">
               {item.image_url ? (
-                <Image src={item.image_url} alt={item.name} fill className="object-cover" sizes="56px" />
+                <Image src={item.image_url} alt={item.name} fill className="object-cover" sizes="56px" unoptimized={!canOptimize(item.image_url)} />
               ) : (
                 <div className="flex h-full items-center justify-center text-xl">🍫</div>
               )}

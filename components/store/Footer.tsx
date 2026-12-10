@@ -19,7 +19,7 @@ export function Footer() {
       <div className="mx-auto max-w-6xl px-4 pt-14 sm:px-6">
         {/* utility row — horizontal on every screen: © left · WhatsApp · Privacy right */}
         <div className="relative flex flex-row items-center justify-between">
-          <p className="z-10 text-xs text-white/40">© {year} FlopShop.</p>
+          <p className="z-10 text-xs text-white/60">© {year} FlopShop.</p>
 
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <a
@@ -35,7 +35,7 @@ export function Footer() {
 
           <Link
             href="/privacy"
-            className="z-10 cursor-pointer text-xs text-white/40 transition hover:text-white"
+            className="z-10 cursor-pointer text-xs text-white/60 transition hover:text-white"
           >
             Privacy Policy
           </Link>

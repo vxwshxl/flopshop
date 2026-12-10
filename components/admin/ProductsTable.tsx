@@ -8,7 +8,7 @@ import { Pencil, Trash2, Check, Tags, X, SlidersHorizontal, Package, Eye, EyeOff
 import toast from "react-hot-toast";
 import { createClient } from "@/lib/supabase/client";
 import { chunked } from "@/lib/utils/batch";
-import { imagePositionStyle } from "@/lib/utils/image";
+import { canOptimize, imagePositionStyle } from "@/lib/utils/image";
 import {
   ancestorIds,
   orderCategoryTree,
@@ -265,7 +265,7 @@ export function ProductsTable({
         <div className="flex min-w-0 items-center gap-3">
           <div className="relative h-10 w-8 shrink-0 overflow-hidden rounded-md bg-surface-3">
             {p.image_url ? (
-              <Image src={p.image_url} alt="" fill style={imagePositionStyle(p.details)} sizes="32px" />
+              <Image src={p.image_url} alt="" fill style={imagePositionStyle(p.details)} sizes="32px" unoptimized={!canOptimize(p.image_url)} />
             ) : (
               <Package className="m-auto h-full size-4 text-fg-3" />
             )}

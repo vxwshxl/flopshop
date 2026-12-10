@@ -17,3 +17,16 @@ export function imagePositionStyle(details: ProductDetails | null | undefined): 
     transformOrigin: `${p.x}% ${p.y}%`,
   };
 }
+
+/**
+ * Our own Supabase Storage bucket, the only remote source the image optimiser
+ * may fetch from (next.config.ts). Anything else — a pasted Drive link, a URL
+ * from another site — is rendered as-is.
+ */
+const OWN_STORAGE = "https://flopsupa.okhrang.com/storage/v1/object/public/";
+
+/** True when next/image may resize this src: local files and our own bucket. */
+export function canOptimize(src: string | null | undefined): boolean {
+  if (!src) return false;
+  return src.startsWith("/") || src.startsWith(OWN_STORAGE);
+}

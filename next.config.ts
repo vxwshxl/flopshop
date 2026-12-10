@@ -47,11 +47,16 @@ export default function config(phase: string): NextConfig {
       staleTimes: { dynamic: 30, static: 300 },
     },
     images: {
-      // Render images directly (no /_next/image optimizer). This avoids the
-      // 400 "url parameter is not allowed" errors for arbitrary remote hosts
-      // (Google avatars, OpenFoodFacts, Supabase Storage) and keeps things simple.
-      unoptimized: true,
-      remotePatterns: [{ protocol: "https", hostname: "**" }],
+      // The optimiser resizes product photos from our own Storage bucket only:
+      // uploads are phone photos up to ~1.3 MB, shown at 200px. Every other
+      // remote image (Google avatars, pasted Drive links, OpenFoodFacts) is
+      // rendered as-is via `unoptimized` (lib/utils/image.ts canOptimize), so
+      // the optimiser never fetches an arbitrary host.
+      remotePatterns: [
+        { protocol: "https", hostname: "flopsupa.okhrang.com", pathname: "/storage/v1/object/public/**" },
+      ],
+      // Uploads get a fresh UUID name, so a changed photo is a new URL.
+      minimumCacheTTL: 60 * 60 * 24 * 30,
     },
   };
 }

@@ -105,8 +105,10 @@ export function StoreGrid({ categories, products, currency = "₹" }: Props) {
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-            {filtered.map((p) => (
-              <ProductCard key={p.id} product={p} currency={currency} />
+            {filtered.map((p, i) => (
+              // The first row (two cards on a phone, four on desktop) is the
+              // first thing on screen; the rest load as they scroll in.
+              <ProductCard key={p.id} product={p} currency={currency} eager={i < 4} />
             ))}
           </div>
         )}

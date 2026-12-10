@@ -15,7 +15,7 @@ import { Autocomplete } from "@/components/ui/autocomplete";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatCurrency, formatTime } from "@/lib/utils/formatters";
 import { deliverySplit } from "@/lib/utils/orderHelpers";
-import { imagePositionStyle } from "@/lib/utils/image";
+import { canOptimize, imagePositionStyle } from "@/lib/utils/image";
 import { cn } from "@/lib/utils/cn";
 import type { Customer, OrderType, PaymentMethod, Product, Profile, SettingsMap } from "@/lib/types";
 
@@ -689,7 +689,7 @@ export function ManualOrderForm({
               >
                 <span className="relative block size-8 shrink-0 overflow-hidden rounded-md bg-surface-3">
                   {p.image_url ? (
-                    <Image src={p.image_url} alt="" fill sizes="32px" style={imagePositionStyle(p.details)} />
+                    <Image src={p.image_url} alt="" fill sizes="32px" unoptimized={!canOptimize(p.image_url)} style={imagePositionStyle(p.details)} />
                   ) : (
                     <Package className="m-auto size-4 h-full text-fg-3" />
                   )}

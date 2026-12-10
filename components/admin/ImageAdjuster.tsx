@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import Image from "next/image";
+import { canOptimize } from "@/lib/utils/image";
 import { AlignCenterHorizontal, AlignCenterVertical, Crosshair, RotateCcw } from "lucide-react";
 
 export type ImagePosition = { x: number; y: number; scale: number };
@@ -67,6 +68,7 @@ export function ImageAdjuster({
           fill
           draggable={false}
           sizes="320px"
+          unoptimized={!canOptimize(src)}
           style={{
             objectFit: "cover",
             objectPosition: `${value.x}% ${value.y}%`,

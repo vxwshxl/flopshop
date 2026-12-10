@@ -14,7 +14,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Field, Amount, Leader, Receipt, ReceiptRule } from "@/components/admin/kit";
 import { Segmented } from "@/components/admin/DataTable";
 import { formatCurrency, istDateString } from "@/lib/utils/formatters";
-import { imagePositionStyle } from "@/lib/utils/image";
+import { canOptimize, imagePositionStyle } from "@/lib/utils/image";
 import { cn } from "@/lib/utils/cn";
 import type { Product, Supplier } from "@/lib/types";
 
@@ -256,7 +256,7 @@ export function PurchaseForm({
                   >
                     <span className="relative block size-8 shrink-0 overflow-hidden rounded-md bg-surface-3">
                       {p.image_url ? (
-                        <Image src={p.image_url} alt="" fill sizes="32px" style={imagePositionStyle(p.details)} />
+                        <Image src={p.image_url} alt="" fill sizes="32px" unoptimized={!canOptimize(p.image_url)} style={imagePositionStyle(p.details)} />
                       ) : (
                         <Package className="m-auto h-full size-4 text-fg-3" />
                       )}
