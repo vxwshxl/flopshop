@@ -33,6 +33,7 @@ import { PushBell } from "@/components/PushBell";
 import { ShopStatusHeaderToggle } from "@/components/admin/ShopStatusHeaderToggle";
 import { cn } from "@/lib/utils/cn";
 import type { Hue } from "@/components/admin/hues";
+import { lockScroll } from "@/lib/utils/scroll-lock";
 
 interface NavItem {
   href: string;
@@ -285,10 +286,10 @@ export function AdminShell({
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
+    const unlock = lockScroll();
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      unlock();
     };
   }, [open]);
 
